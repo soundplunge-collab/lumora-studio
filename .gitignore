@@ -1,0 +1,7 @@
+out/
+shots/
+*.stl
+*.3mf
+*.obj
+.DS_Store
+Thumbs.db
