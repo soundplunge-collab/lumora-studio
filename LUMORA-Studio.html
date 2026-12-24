@@ -298,10 +298,11 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.0  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.1  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
+    <button class="hbtn" id="btnShot" title="Снимок текущего вида (S)">Скриншот</button>
     <button class="hbtn" id="btnRandom">Случайный узор</button>
     <button class="hbtn primary" id="btnSave">Сохранить</button>
     <button class="hbtn" id="btnLoad">Открыть</button>
@@ -2224,7 +2225,7 @@ function stlBuffer(tris, name) {
 }
 
 function download(buf, filename) {
-  const blob = new Blob([buf], { type: filename.endsWith('.3mf')?'model/3mf':filename.endsWith('.zip')?'application/zip':'model/stl' });
+  const blob = new Blob([buf], { type: filename.endsWith('.3mf')?'model/3mf':filename.endsWith('.zip')?'application/zip':filename.endsWith('.png')?'image/png':filename.endsWith('.json')?'application/json':'model/stl' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = filename;
   document.body.appendChild(a); a.click();
@@ -2662,6 +2663,47 @@ function click40(on){
   o.connect(og); og.connect(ac40.destination); o.start(t); o.stop(t+.12);
   window.__clicks40=(window.__clicks40||0)+1;
  }catch(e){}
+}
+/* ---------------- снимки вида ---------------- */
+let shots41=0;
+function frame41(){
+ const c=document.createElement('canvas'), W=canvas.width, H=canvas.height;
+ c.width=W; c.height=H;
+ const g=c.getContext('2d');
+ if(typeof inBox==='function'&&inBox())g.fillStyle=studio.back||'#e4e3e1';
+ else{const grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#1b1714');grd.addColorStop(1,'#0b0908');g.fillStyle=grd}
+ g.fillRect(0,0,W,H);
+ renderer.render(scene,camera);
+ g.drawImage(canvas,0,0);
+ return c
+}
+function shotBytes41(c){
+ const url=c.toDataURL('image/png'), b=atob(url.split(',')[1]), a=new Uint8Array(b.length);
+ for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+ return a
+}
+function thumb41(size){
+ const c=frame41(), t=document.createElement('canvas');
+ t.width=t.height=size;
+ const g=t.getContext('2d'), s=Math.min(c.width,c.height);
+ g.drawImage(c,(c.width-s)/2,(c.height-s)/2,s,s,0,0,size,size);
+ return shotBytes41(t)
+}
+function toast41(text){
+ let n=document.getElementById('toast41');
+ if(!n){n=document.createElement('div');n.id='toast41';
+  n.style.cssText='position:fixed;left:50%;bottom:58px;transform:translateX(-50%);z-index:9998;background:#241f1a;color:#ece5da;border:1px solid #3a322b;padding:8px 14px;border-radius:9px;font:12px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.02em;pointer-events:none;opacity:0;transition:opacity .25s';
+  document.body.append(n)}
+ n.textContent=text;n.style.opacity='1';
+ clearTimeout(n._t);n._t=setTimeout(()=>n.style.opacity='0',1600)
+}
+function snap41(){
+ try{
+  const c=frame41(); shots41++;
+  const name='lumora-kadr-'+fileTag(state.parts.shade)+'-'+String(shots41).padStart(2,'0')+'.png';
+  download(shotBytes41(c).buffer,name);
+  toast41('кадр сохранён · '+c.width+'×'+c.height)
+ }catch(e){toast41('не удалось снять кадр')}
 }
 function updateStats() {report34();scheduleBed();
   const p = state.parts[state.part];fileStatus();
@@ -4251,7 +4293,7 @@ function boot() { try{window.__bootStep39&&window.__bootStep39(78,'первый 
 function package3(entries,file){
  const chunks=[],dir=[],table=new Uint32Array(256);let off=0,ds=0;
  for(let i=0;i<256;i++){let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;table[i]=c}
- for(const [path,data] of entries){const bytes=new TextEncoder().encode(data),name=new TextEncoder().encode(path);
+ for(const [path,data] of entries){const bytes=data instanceof Uint8Array?data:new TextEncoder().encode(data),name=new TextEncoder().encode(path);
   let crc=-1;for(const b of bytes)crc=table[(crc^b)&255]^(crc>>>8);crc=~crc;
   const head=new Uint8Array(30+name.length),v=new DataView(head.buffer);
   v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(12,33,true);v.setUint32(14,crc,true);v.setUint32(18,bytes.length,true);v.setUint32(22,bytes.length,true);v.setUint16(26,name.length,true);head.set(name,30);
@@ -4279,8 +4321,9 @@ async function export3(n){
  }
  const ns='http://schemas.microsoft.com/3dmanufacturing/';
  package3([
- ['[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'],
+ ['[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="png" ContentType="image/png"/></Types>'],
  ['_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="r1" Type="'+ns+'2013/01/3dmodel"/></Relationships>'],
+ ['Metadata/thumbnail.png',thumb41(256)],
  ['3D/3dmodel.model','<model unit="millimeter" xml:lang="ru-RU" xmlns="'+ns+'core/2015/02"><resources><object id="1" type="model" name="'+n+'"><mesh><vertices>'+vertices.join('')+'</vertices><triangles>'+faces.join('')+'</triangles></mesh></object></resources><build><item objectid="1"/></build></model>']
  ],'Lumora-'+n+'-'+fileTag(state.parts[n]||state.parts.shade)+'.3mf')
 }
@@ -4431,7 +4474,14 @@ styles.forEach(([style,color,dark,count,depth,twist],i)=>profiles.forEach(([name
 by('series3').onchange=e=>{for(const b of by('cards3').children)b.hidden=!!e.target.selectedIndex&&+b.dataset.series!==e.target.selectedIndex};
 }
 
-halo33.hidden=true;boot();logoRestore();try{window.__bootStep39&&window.__bootStep39(100)}catch(e){}
+halo33.hidden=true;boot();logoRestore();
+by('btnShot').onclick=()=>snap41();
+window.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey)return;
+ const t=e.target; if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+ const k=(e.key||'').toLowerCase();
+ if(k==='s'||k==='ы'){e.preventDefault();snap41()}
+});try{window.__bootStep39&&window.__bootStep39(100)}catch(e){}
 Promise.all([0,1,2,3].map(i=>document.fonts.load("80px LumFont"+i))).then(()=>{stamps32.clear();if(state.parts.base.name32)touch(false)});
 
 /* отладочный интерфейс (проверка геометрии) */
