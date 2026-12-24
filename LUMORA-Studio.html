@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.2  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.3  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -1755,6 +1755,21 @@ function quality32(p,q){if(p.clay33?.length){q.nTh=Math.max(q.nTh,256);q.nZ=Math
  return q
 }
 
+function shape34(part, th){
+ const s=part.sec34;
+ if(!s||!s.type||s.type==='round')return 1;
+ const rot=(s.rot||0)*Math.PI/180, t=th-rot;
+ const c=Math.cos(t), si=Math.sin(t);
+ const B=Math.max(.5,Math.min(2,s.aspect||1));
+ let f;
+ if(s.type==='oval'){
+  f=1/Math.hypot(c,si/B)
+ }else{
+  const n=s.type==='square'?4:s.type==='diamond'?1.3:3;
+  f=Math.pow(Math.pow(Math.abs(c),n)+Math.pow(Math.abs(si)/B,n),-1/n)
+ }
+ return f
+}
 function radialFn(part, noise) {
  const move32=effect32(part);
   const H = part.height;
@@ -1784,6 +1799,7 @@ function radialFn(part, noise) {
 
     r = move32(r,z,th,mod);
     if (part.asym) r *= 1 + (part.asym / 100) * Math.cos(th);
+    r *= shape34(part, th);
     return Math.max(1.2, r);
   };
 }
@@ -2023,8 +2039,8 @@ function report34(){
 }
 
 /* ---------------- логотип на дне основания: плоская грань ---------------- */
-function bottomLogoOff(p,x,z){
- const lg=p.logo34;
+function bottomLogoOff(p,x,z,rec){
+ const lg=rec||p.logo34;
  if(!lg||!lg.on||!logo34.a)return 0;
  const wmm=Math.max(6,lg.width||40), hmm=wmm*logo34.h/Math.max(1,logo34.w);
  const r0=Math.max(0,lg.rad??40), a0=(lg.ang||0)*Math.PI/180;
@@ -2040,7 +2056,7 @@ function bottomLogoOff(p,x,z){
  const dep=lg.mode==='engrave'?Math.min(deep,Math.max(.3,floor-.9)):deep;
  return (lg.mode==='engrave'?1:-1)*dep*logoSample(X/wmm+.5,.5-Y/hmm)*patch
 }
-function deckLogo34(p,nTh,rIn,rOut,y){
+function deckLogo34(p,nTh,rIn,rOut,y,rec){
  const step=.85, R0=Math.max(1,rOut(0));
  const nR=Math.max(8,Math.min(90,Math.ceil((R0-rIn)/step)));
  const grid=[];
@@ -2048,7 +2064,7 @@ function deckLogo34(p,nTh,rIn,rOut,y){
   const row=[];
   for(let i=0;i<nTh;i++){
    const a=TAU*i/nTh, R=rIn+(rOut(a)-rIn)*j/nR, x=Math.cos(a)*R, z=Math.sin(a)*R;
-   row.push([x,y+bottomLogoOff(p,x,z),z])
+   row.push([x,y+bottomLogoOff(p,x,z,rec),z])
   }
   grid.push(row)
  }
@@ -2126,7 +2142,8 @@ function buildSolid(part, q, caps=false) {
     }
   } else if(!base&&part.closed)add(roofFaces(part,nTh,outer,inner));else add(ringTriangles(Ro,topInner,H,nTh,true));
   if(j.ok&&!base&&solo()){
-    add(ringTriangles(t=>outer(0,t),()=>20,0,nTh,false));
+    if(part.bot34&&part.bot34.on&&logo34.a)add(deckLogo34(part,nTh,20,t=>outer(0,t),0,part.bot34));
+    else add(ringTriangles(t=>outer(0,t),()=>20,0,nTh,false));
     add(gridTriangles(()=>20,nTh,1,0,4.5,true));
     add(ringTriangles(()=>j.r,()=>20,4.5,nTh,true));
     add(gridTriangles(()=>j.r,nTh,1,4.5,8,true));
@@ -2895,6 +2912,13 @@ function renderForm() { cursor33();choose27();materialUI();printUI();
   drawWallRef=drawWall;
   const wallCanvas=el('canvas'); wallCanvas.width=520; wallCanvas.height=270; wallCanvas.id='wallView';
   wallCanvas.style.cssText='width:100%;height:auto;display:block;margin:2px 0 10px;border-radius:8px;background:#141110;border:1px solid #2f2822';
+  selectRow(host,'Сечение сверху',[{v:'round',t:'Круг'},{v:'oval',t:'Овал'},{v:'square',t:'Квадрат'},{v:'diamond',t:'Ромб'}],(p.sec34&&p.sec34.type)||'round',v=>{
+    p.sec34=p.sec34||{aspect:1.35,rot:0}; p.sec34.type=v; renderForm(); touch(false)
+  });
+  if(p.sec34&&p.sec34.type&&p.sec34.type!=='round'){
+    slider(host,{label:'Вытянутость',min:1,max:1.9,step:.05,value:p.sec34.aspect||1.35,unit:'',onInput:v=>{p.sec34.aspect=v;touch(true)}});
+    slider(host,{label:'Поворот сечения',min:0,max:180,step:1,value:p.sec34.rot||0,unit:'°',onInput:v=>{p.sec34.rot=v;touch(true)}});
+  }
   slider(host, { label: 'Толщина стенки', min: 0.4, max: 4, step: 0.05, value: p.wall, unit: ' мм', onInput: v => { p.wall = v; drawWall(); touch(true); } });
   host.append(wallCanvas); drawWall();
   const guardRow=el('label','note');
@@ -3096,7 +3120,7 @@ async function exportPart(name,zip=false) {
     for (let i = 0; i < tris.length; i += 3) { const t = tris[i + 1]; tris[i + 1] = tris[i + 2]; tris[i + 2] = t; }
     vol = -vol;
   }
-  if(name==='shade'&&studio.protect){
+  if(name==='shade'&&studio.protect&&(!p.sec34||!p.sec34.type||p.sec34.type==='round')){
     const g=tris.shell;
     const goal=Math.max(studio.guardWidth,p.wall);
     const result=await guardAsync(tris,g.nTh,g.no,g.nZ,goal,g.hole,p.closed);
@@ -3562,9 +3586,12 @@ function width27(){
 }
 const height27=()=>Math.max(bh27()+sh27()+gap27(),studio.diff?seat()+studio.dh+(state.exploded?(studio.mode==='shade'?sh27()+25:30):0):0,showKit?bh27()+(state.parts.base.mount==='E27'?96:state.parts.base.mount==='E14'?72:14):0);
 function slotY(x,y,z,n){
- if(!studio.wire||z>=0||y>=4.5)return y;
- const a=TAU/n,w=Math.ceil(Math.asin(2.2/20)/a)*a;
- return y+3*clamp(1+(w-Math.atan2(Math.abs(x),-z))/a,0,1)*(1-y/4.5)
+ const s=state.parts.shade.slot34||{};
+ if(s.on===false||!studio.wire||y>=4.5)return y;
+ const a=TAU/n, half=Math.max(1.1,(s.w||4.4)/2)/20, deep=s.deep||3;
+ const t=(s.ang||0)*Math.PI/180;
+ let d=Math.atan2(x,-z)-t; d=Math.atan2(Math.sin(d),Math.cos(d));
+ return y+deep*clamp(1+(half-Math.abs(d))/a,0,1)*(1-y/4.5)
 }
 const profiles28={tube:'Цилиндр',cone:'Усечённый конус',barrel:'Бочонок',waist:'Песочные часы',drop:'Капля',wave:'Волна',custom:'Свой профиль'};
 function radius28(t){
@@ -4117,6 +4144,35 @@ function panel32(host,p){
   invLab.append(invIn,' Негатив · режется фон, а не буквы');box.append(invLab);
   invIn.onchange=()=>{p.logo34.inv=invIn.checked;logo34.inv=invIn.checked;touch(false)};
   box.append(el('div','note','Клик по стенке ставит логотип в это место, можно тянуть мышью. Контур берётся по прозрачности PNG, а если прозрачности нет — по тёмным пикселям.'));
+ }
+ if(solo()){
+  box.append(el('div','sect-h','Дно абажура'));
+  const bt=p.bot34||(p.bot34={on:false,rad:Math.round((p.dBottom||120)*.3),ang:0,rot:0,width:40,depth:1,mode:'engrave'});
+  const bLab=el('label','note'), bIn=el('input'); bIn.type='checkbox'; bIn.checked=!!bt.on;
+  bLab.append(bIn,' Логотип на дне абажура'); box.append(bLab);
+  bIn.onchange=()=>{bt.on=bIn.checked;if(bt.on&&!logo34.has)logoIn.click();renderForm();touch(false)};
+  if(bt.on){
+   if(!logo34.has)box.append(el('div','note','Сначала загрузи PNG в блоке выше.'));
+   else{
+    knob(bt,'rad','От центра',10,Math.max(14,Math.round((p.dBottom||120)*.5-8)),1,bt.rad,' мм');
+    knob(bt,'ang','Угол по кругу',0,360,1,0,'°');
+    knob(bt,'width','Ширина',8,120,.5,40,' мм');
+    knob(bt,'rot','Поворот рисунка',-180,180,1,0,'°');
+    knob(bt,'depth','Глубина',.3,2.5,.05,1,' мм');
+    box.append(el('div','note','Логотип вдавливается в нижнюю площадку абажура и не мешает лампе встать на стол.'))
+   }
+  }
+  const st=p.slot34||(p.slot34={on:true,ang:0,w:4.4,deep:3});
+  box.append(el('div','sect-h','Выемка под провод'));
+  const sLab=el('label','note'), sIn=el('input'); sIn.type='checkbox'; sIn.checked=st.on!==false;
+  sLab.append(sIn,' Есть выемка в дне'); box.append(sLab);
+  sIn.onchange=()=>{st.on=sIn.checked;renderForm();touch(false)};
+  if(st.on!==false){
+   knob(st,'ang','Поворот выемки',0,360,1,0,'°');
+   knob(st,'w','Ширина',2,16,.5,4.4,' мм');
+   knob(st,'deep','Глубина',1,4.5,.25,3,' мм');
+   box.append(el('div','note','Выемка режет дно абажура от края к центру — под провод питания.'))
+  }
  }
  if(p===state.parts.base){
  box.append(el('div','sect-h','Подпись на боку'));
