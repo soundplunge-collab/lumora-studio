@@ -232,6 +232,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 #boot39 .lamp{width:172px;height:172px;filter:drop-shadow(0 0 16px rgba(255,178,87,.16))}
 #boot39 .brand{letter-spacing:.3em;font-size:12px;color:#8a8178;margin-top:2px}
 #boot39 .brand b{color:#ffb257;font-weight:500}
+#boot39 .tag{font-size:10px;letter-spacing:.34em;color:#6a6159;margin-top:-10px;text-transform:uppercase}
 #boot39 .bar{width:156px;height:2px;background:#221d18;border-radius:2px;overflow:hidden}
 #boot39 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff7a3c,#ffb257);transition:width .2s linear}
 #boot39 .pct{font-variant-numeric:tabular-nums;font-size:11px;letter-spacing:.18em;color:#6f665d;margin-top:-8px}
@@ -262,6 +263,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
   </g>
  </svg>
  <div class="brand">LUMORA <b>STUDIO</b></div>
+ <div class="tag">Путь к свету</div>
  <div class="bar"><i id="lbar39"></i></div>
  <div class="pct"><span id="lpct39">0</span>%</div>
  <div class="msg" id="lmsg39">читаю файл</div>
@@ -296,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>3.9  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.0  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -1599,7 +1601,7 @@ function partDefaults(o) {
 const state = {
   part: 'shade',
   exploded: false,
-  lamp: false,
+  lamp: true,
   parts: {
     shade: partDefaults({}),
     base: partDefaults({
@@ -2641,6 +2643,26 @@ function computeStats(name) {
 }
 
 let drawWallRef=null;
+let ac40=null;
+function click40(on){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+  ac40=ac40||new AC(); if(ac40.state==='suspended')ac40.resume();
+  const t=ac40.currentTime, len=Math.round(ac40.sampleRate*.05);
+  const buf=ac40.createBuffer(1,len,ac40.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<len;i++){const e=Math.pow(1-i/len,7); d[i]=(Math.random()*2-1)*e}
+  const src=ac40.createBufferSource(); src.buffer=buf;
+  const bp=ac40.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=on?2200:1500; bp.Q.value=1.2;
+  const g=ac40.createGain(); g.gain.value=on?.5:.42;
+  src.connect(bp); bp.connect(g); g.connect(ac40.destination); src.start(t);
+  const o=ac40.createOscillator(), og=ac40.createGain();
+  o.type='triangle'; o.frequency.value=on?168:122;
+  og.gain.setValueAtTime(.0001,t); og.gain.exponentialRampToValueAtTime(.15,t+.005);
+  og.gain.exponentialRampToValueAtTime(.0001,t+.11);
+  o.connect(og); og.connect(ac40.destination); o.start(t); o.stop(t+.12);
+  window.__clicks40=(window.__clicks40||0)+1;
+ }catch(e){}
+}
 function updateStats() {report34();scheduleBed();
   const p = state.parts[state.part];fileStatus();
   const s = computeStats(state.part);
@@ -2944,6 +2966,7 @@ document.getElementById('btnView').onclick = e => {
 document.getElementById('btnLamp').onclick = e => {
   state.lamp = !state.lamp;
   e.target.classList.toggle('on', state.lamp);
+  click40(state.lamp);
   paint();
 };
 document.getElementById('btnRandom').onclick = () => {
