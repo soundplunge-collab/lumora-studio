@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LUMORA Studio 3.6 — 3.4.1  /  ДИЗАЙН СВЕТА</title>
+<title>LUMORA Studio 3.7 — 3.4.1  /  ДИЗАЙН СВЕТА</title>
 <style>
   :root{
     --bg:#100e0c; --panel:#191612; --panel2:#211c17; --line:#2f2822;
@@ -225,7 +225,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 <body>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>3.6  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>3.7  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -1986,6 +1986,23 @@ function deckLogo34(p,nTh,rIn,rOut,y){
  return out
 }
 
+function fileTag(p){
+ let s='';
+ try{s=JSON.stringify([p,studio.nozzle,studio.guardWidth,studio.protect])}catch(e){s=String(Date.now())}
+ let h=2166136261;
+ for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+ return (h>>>0).toString(36).padStart(6,'0').slice(0,5)
+}
+function fname(n,ext){
+ const p=state.parts[n]||{};
+ const tag=fileTag(p);
+ if(n==='diffuser')return 'lumora-diffuzor-'+tag+'.'+ext;
+ const label=n==='shade'?'abazhur':'osnovanie';
+ const size=Math.round(p.height||0)+'x'+Math.round(p.dBottom||0);
+ return 'lumora-'+label+'-'+size+'-'+tag+'.'+ext
+}
+function packTag(){let h=2166136261;const s=fileTag(state.parts.shade)+'|'+fileTag(state.parts.base);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).padStart(5,'0').slice(0,5)}
+
 function buildSolid(part, q, caps=false) {
   if(stand(part))return standSolid(part);
   const j=joint(), base=part===state.parts.base;
@@ -2665,7 +2682,45 @@ function renderForm() { cursor33();choose27();materialUI();printUI();
   slider(host, { label: 'Максимальный Ø', min: 40, max: 460, step: 1, value: p.dMax, unit: ' мм', onInput: v => { p.dMax = v; touch(true); } });
   slider(host, { label: 'Положение макс. Ø', min: 0.05, max: 0.95, step: 0.01, value: p.maxPos, unit: '', onInput: v => { p.maxPos = v; touch(true); } });
   slider(host, { label: 'Кривизна профиля', min: 0.6, max: 4, step: 0.05, value: p.bulge, unit: '', onInput: v => { p.bulge = v; touch(true); } });
-  slider(host, { label: 'Толщина стенки', min: 0.4, max: 4, step: 0.05, value: p.wall, unit: ' мм', onInput: v => { p.wall = v; touch(true); } });
+  function drawWall(){
+   const c=wallCanvas, g=c.getContext('2d'), W=520, Hh=246;
+   g.clearRect(0,0,W,Hh);
+   const mm=9, k=W/mm, wall=Math.max(.15,p.wall||1.2), band=Math.max(4,wall*k), x0=W*.5-band/2;
+   // линейка
+   g.strokeStyle='#3a322b'; g.lineWidth=1;
+   for(let i=0;i<=mm*2;i++){const x=i*k/2; g.beginPath(); g.moveTo(x,12); g.lineTo(x,i%2?22:34); g.stroke()}
+   g.fillStyle='#6f665d'; g.font='17px -apple-system,sans-serif'; g.textAlign='right'; g.fillText('1 мм', W-6, 30);
+   // стенка
+   const yTop=62, yBot=178;
+   g.fillStyle='rgba(255,178,87,.20)'; g.fillRect(x0,yTop,band,yBot-yTop);
+   g.save(); g.beginPath(); g.rect(x0,yTop,band,yBot-yTop); g.clip();
+   g.strokeStyle='rgba(255,178,87,.34)'; g.lineWidth=1.5;
+   for(let x=-Hh;x<W+Hh;x+=14){g.beginPath(); g.moveTo(x,yBot); g.lineTo(x+(yBot-yTop),yTop); g.stroke()}
+   g.restore();
+   g.strokeStyle='#ffb257'; g.lineWidth=3;
+   g.beginPath(); g.moveTo(x0,yTop); g.lineTo(x0,yBot); g.moveTo(x0+band,yTop); g.lineTo(x0+band,yBot); g.stroke();
+   // сопло рядом
+   const noz=0.42*k;
+   g.strokeStyle='#7f8b74'; g.lineWidth=4;
+   g.beginPath(); g.moveTo(x0+band+30,yBot); g.lineTo(x0+band+30,yBot-noz); g.stroke();
+   g.fillStyle='#7f8b74'; g.font='17px -apple-system,sans-serif'; g.textAlign='left';
+   g.fillText('сопло 0,42', x0+band+40, yBot-6);
+   // размер под стенкой
+   const yy=yBot+26;
+   g.strokeStyle='#ece5da'; g.fillStyle='#ece5da'; g.lineWidth=2;
+   g.beginPath(); g.moveTo(x0,yy); g.lineTo(x0+band,yy); g.moveTo(x0,yy-6); g.lineTo(x0,yy+6); g.moveTo(x0+band,yy-6); g.lineTo(x0+band,yy+6); g.stroke();
+   g.textAlign='center'; g.font='bold 34px -apple-system,BlinkMacSystemFont,sans-serif';
+   g.fillText(wall.toFixed(2)+' мм', W*.5, yy-12);
+   const lines=Math.max(1,Math.round(wall/0.42)), ok=wall>=0.8&&wall<=2.4;
+   g.font='19px -apple-system,BlinkMacSystemFont,sans-serif'; g.textAlign='left';
+   g.fillStyle='#948a80'; g.fillText(lines+' линии × 0,42 мм', 8, Hh-14);
+   g.textAlign='right'; g.fillStyle=ok?'#8fd18a':'#ffd166';
+   g.fillText(ok?'печатается уверенно':wall<0.8?'тонко для сопла 0,4':'толсто: пластик и время', W-8, Hh-14)
+  }
+  const wallCanvas=el('canvas'); wallCanvas.width=520; wallCanvas.height=246; wallCanvas.id='wallView';
+  wallCanvas.style.cssText='width:100%;height:auto;display:block;margin:2px 0 12px;border-radius:8px;background:#141110;border:1px solid #2f2822';
+  slider(host, { label: 'Толщина стенки', min: 0.4, max: 4, step: 0.05, value: p.wall, unit: ' мм', onInput: v => { p.wall = v; drawWall(); touch(true); } });
+  host.append(wallCanvas); drawWall();
   slider(host, { label: 'Асимметрия', min: -40, max: 40, step: 1, value: p.asym, unit: ' %', onInput: v => { p.asym = v; touch(true); } });
   slider(host, { label: 'Затухание рельефа к краям', min: 0, max: 0.4, step: 0.01, value: p.fade, unit: '', onInput: v => { p.fade = v; touch(true); } });
 
@@ -2820,7 +2875,7 @@ document.getElementById('btnSync').onclick = () => {
 };
 document.getElementById('btnSave').onclick = () => {
   const data = JSON.stringify({ app: 'lumora', v: 2,files:pack(), studio, lamp:state.lamp, parts: state.parts, density: state.density }, null, 2);
-  download(new TextEncoder().encode(data).buffer, 'lumora-project.json');
+  download(new TextEncoder().encode(data).buffer, 'lumora-project-'+packTag()+'.json');
 };
 document.getElementById('btnLoad').onclick = () => {
   const inp = document.createElement('input');
@@ -2848,7 +2903,7 @@ async function exportPart(name,zip=false) {
    const f=dataFor(part);if(f.err){alert(f.err);return}
    const a=f.modified,t=[];
    for(let i=0;i<a.length;i+=3)t.push([a[i],a[i+1],a[i+2]]);
-   if(zip)return stlBuffer(t,name).buf;download(stlBuffer(t,name).buf,'lumora-'+name+'-import.stl');return
+   if(zip)return stlBuffer(t,name).buf;download(stlBuffer(t,name).buf,'lumora-'+name+'-import-'+fileTag(state.parts[name]||{})+'.stl');return
   }
   if(!joint().ok){alert(by('jointInfo').textContent);return;}
   const p = state.parts[name];
@@ -2874,7 +2929,7 @@ async function exportPart(name,zip=false) {
    }
   }
   const stl = stlBuffer(tris, name === 'shade' ? 'shade' : 'base');
-  if(zip)return stl.buf;download(stl.buf, name === 'shade' ? 'lumora-30-abazhur.stl' : 'lumora-30-osnovanie.stl');
+  if(zip)return stl.buf;download(stl.buf, fname(name === 'shade' ? 'shade' : 'base', 'stl'));
   return { tris: tris.length / 3, vol };
 }
 document.getElementById('btnStlShade').onclick = () => canExport(['shade'])&&runGuard(()=>exportPart('shade'));
@@ -3456,7 +3511,7 @@ by('mode27').onchange=e=>{
 };
 by('addDiff').onchange=e=>{studio.diff=e.target.checked;change27()};
 by('wire27').onchange=e=>{studio.wire=e.target.checked;touch(false)};
-by('btnDiff').onclick=()=>canExport(['diffuser'])&&download(stlBuffer(diffuserSolid(),'diffuser').buf,'lumora-diffuser.stl');
+by('btnDiff').onclick=()=>canExport(['diffuser'])&&download(stlBuffer(diffuserSolid(),'diffuser').buf,fname('diffuser','stl'));
 async function archive27(){
  const chunks=[],dir=[],table=new Uint32Array(256);let off=0,ds=0;
  for(let i=0;i<256;i++){let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;table[i]=c}
@@ -3471,7 +3526,7 @@ async function archive27(){
   chunks.push(head,bytes);dir.push(rec);ds+=rec.length;off+=head.length+bytes.length
  }
  const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,dir.length,true);end.setUint16(10,dir.length,true);end.setUint32(12,ds,true);end.setUint32(16,off,true);
- download(new Blob([...chunks,...dir,end.buffer]),'lumora-parts.zip')
+ download(new Blob([...chunks,...dir,end.buffer]),'lumora-komplekt-'+packTag()+'.zip')
 }
 
 function stand(p){
@@ -3684,7 +3739,7 @@ function printUI(){
     if(p[1]!==T[6*i*n][1]||Math.abs(Math.atan2(p[2],p[0])-k*TAU/n+TAU)%TAU>.0001&&Math.cos(Math.atan2(p[2],p[0])-k*TAU/n)<.99999999)throw Error('Другая структура сетки. Откройте JSON проекта.');
    }
    const hole=Math.hypot(T[T.length-2][0],T[T.length-2][2]);
-   runGuard(async()=>{const result=await guardAsync(T,n,m,m,studio.guardWidth,hole,false);showResult(result,T);download(stlBuffer(T,'repaired').buf,'lumora-repaired.stl')})
+   runGuard(async()=>{const result=await guardAsync(T,n,m,m,studio.guardWidth,hole,false);showResult(result,T);download(stlBuffer(T,'repaired').buf,'lumora-repaired-'+fileTag(state.parts.shade)+'.stl')})
   }catch(e){alert(e.message)}
  }
 }
@@ -4107,7 +4162,7 @@ async function export3(n){
  ['[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'],
  ['_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="r1" Type="'+ns+'2013/01/3dmodel"/></Relationships>'],
  ['3D/3dmodel.model','<model unit="millimeter" xml:lang="ru-RU" xmlns="'+ns+'core/2015/02"><resources><object id="1" type="model" name="'+n+'"><mesh><vertices>'+vertices.join('')+'</vertices><triangles>'+faces.join('')+'</triangles></mesh></object></resources><build><item objectid="1"/></build></model>']
- ],'Lumora-'+n+'.3mf')
+ ],'Lumora-'+n+'-'+fileTag(state.parts[n]||state.parts.shade)+'.3mf')
 }
 {
 const dock=el('div');dock.id='dock3';by('stage').append(dock);
