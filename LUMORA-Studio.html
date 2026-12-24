@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LUMORA Studio 3.7 — 3.4.1  /  ДИЗАЙН СВЕТА</title>
+<title>LUMORA Studio 3.8 — 3.4.1  /  ДИЗАЙН СВЕТА</title>
 <style>
   :root{
     --bg:#100e0c; --panel:#191612; --panel2:#211c17; --line:#2f2822;
@@ -225,7 +225,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 <body>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>3.7  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>3.8  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -2569,6 +2569,7 @@ function computeStats(name) {
   return { tris: tris.length / 3, volCm3, weight, filMm, overhang: worst, bytes: tris.length / 3 * 50 + 84 };
 }
 
+let drawWallRef=null;
 function updateStats() {report34();scheduleBed();
   const p = state.parts[state.part];fileStatus();
   const s = computeStats(state.part);
@@ -2577,6 +2578,7 @@ function updateStats() {report34();scheduleBed();
   if(by('wallInfo')&&wallChecks.has(p)&&!source(p)){
    const w=wallChecks.get(p);
    by('wallInfo').textContent='Компенсация рёбер включена · радиальное утолщение до '+w.peak.toFixed(2)+' мм. Проверьте слои в слайсере.';
+   if(drawWallRef)try{drawWallRef()}catch(e){}
   }
   const maxD = stand(p)?standSize(p).span:Math.max(p.dBottom, p.dMax, p.dTop);
   document.getElementById('fSize').textContent = `${Math.round(maxD)} × ${Math.round(p.height)} мм`;
@@ -2683,44 +2685,68 @@ function renderForm() { cursor33();choose27();materialUI();printUI();
   slider(host, { label: 'Положение макс. Ø', min: 0.05, max: 0.95, step: 0.01, value: p.maxPos, unit: '', onInput: v => { p.maxPos = v; touch(true); } });
   slider(host, { label: 'Кривизна профиля', min: 0.6, max: 4, step: 0.05, value: p.bulge, unit: '', onInput: v => { p.bulge = v; touch(true); } });
   function drawWall(){
-   const c=wallCanvas, g=c.getContext('2d'), W=520, Hh=246;
+   const wc=wallChecks.get(p), add=(studio.protect&&wc&&isFinite(wc.peak))?Math.max(0,wc.peak-(p.wall||1.2)):0;
+   const c=wallCanvas, g=c.getContext('2d'), W=520, Hh=270;
    g.clearRect(0,0,W,Hh);
-   const mm=9, k=W/mm, wall=Math.max(.15,p.wall||1.2), band=Math.max(4,wall*k), x0=W*.5-band/2;
-   // линейка
+   const mm=11, k=W/mm, wall=Math.max(.15,p.wall||1.2);
+   const band=Math.max(4,wall*k), addB=Math.max(0,add*k), tot=band+addB, x0=Math.max(6,(W-tot)/2);
    g.strokeStyle='#3a322b'; g.lineWidth=1;
-   for(let i=0;i<=mm*2;i++){const x=i*k/2; g.beginPath(); g.moveTo(x,12); g.lineTo(x,i%2?22:34); g.stroke()}
-   g.fillStyle='#6f665d'; g.font='17px -apple-system,sans-serif'; g.textAlign='right'; g.fillText('1 мм', W-6, 30);
-   // стенка
-   const yTop=62, yBot=178;
+   for(let i=0;i<=mm*2;i++){const x=i*k/2; g.beginPath(); g.moveTo(x,12); g.lineTo(x,i%2?22:32); g.stroke()}
+   g.fillStyle='#6f665d'; g.font='16px -apple-system,sans-serif'; g.textAlign='right'; g.fillText('1 мм', W-6, 28);
+   const yTop=54, yBot=170;
+   // компенсация (добавка в рёбрах)
+   if(addB>1){
+    g.fillStyle='rgba(255,178,87,.09)'; g.fillRect(x0+band,yTop,addB,yBot-yTop);
+    g.strokeStyle='rgba(255,178,87,.45)'; g.lineWidth=2; g.setLineDash([5,5]);
+    g.beginPath(); g.moveTo(x0+band+addB,yTop); g.lineTo(x0+band+addB,yBot); g.stroke(); g.setLineDash([]);
+    g.fillStyle='#c79a63'; g.font='16px -apple-system,sans-serif'; g.textAlign='center';
+    g.fillText('+'+add.toFixed(1), x0+band+addB/2, yTop-8);
+   }
+   // номинальная стенка
    g.fillStyle='rgba(255,178,87,.20)'; g.fillRect(x0,yTop,band,yBot-yTop);
-   g.save(); g.beginPath(); g.rect(x0,yTop,band,yBot-yTop); g.clip();
-   g.strokeStyle='rgba(255,178,87,.34)'; g.lineWidth=1.5;
+   g.save(); g.beginPath(); g.rect(x0,yTop,tot,yBot-yTop); g.clip();
+   g.strokeStyle='rgba(255,178,87,.32)'; g.lineWidth=1.5;
    for(let x=-Hh;x<W+Hh;x+=14){g.beginPath(); g.moveTo(x,yBot); g.lineTo(x+(yBot-yTop),yTop); g.stroke()}
    g.restore();
    g.strokeStyle='#ffb257'; g.lineWidth=3;
-   g.beginPath(); g.moveTo(x0,yTop); g.lineTo(x0,yBot); g.moveTo(x0+band,yTop); g.lineTo(x0+band,yBot); g.stroke();
-   // сопло рядом
+   g.beginPath(); g.moveTo(x0,yTop); g.lineTo(x0,yBot); g.stroke();
+   g.strokeStyle=addB>1?'rgba(255,178,87,.55)':'#ffb257';
+   g.beginPath(); g.moveTo(x0+band,yTop); g.lineTo(x0+band,yBot); g.stroke();
+   // сопло
    const noz=0.42*k;
    g.strokeStyle='#7f8b74'; g.lineWidth=4;
-   g.beginPath(); g.moveTo(x0+band+30,yBot); g.lineTo(x0+band+30,yBot-noz); g.stroke();
-   g.fillStyle='#7f8b74'; g.font='17px -apple-system,sans-serif'; g.textAlign='left';
-   g.fillText('сопло 0,42', x0+band+40, yBot-6);
-   // размер под стенкой
+   g.beginPath(); g.moveTo(x0+tot+26,yBot); g.lineTo(x0+tot+26,yBot-noz); g.stroke();
+   g.fillStyle='#7f8b74'; g.font='16px -apple-system,sans-serif'; g.textAlign='left';
+   g.fillText('сопло', x0+tot+36, yBot-4);
+   // размеры
    const yy=yBot+26;
    g.strokeStyle='#ece5da'; g.fillStyle='#ece5da'; g.lineWidth=2;
    g.beginPath(); g.moveTo(x0,yy); g.lineTo(x0+band,yy); g.moveTo(x0,yy-6); g.lineTo(x0,yy+6); g.moveTo(x0+band,yy-6); g.lineTo(x0+band,yy+6); g.stroke();
-   g.textAlign='center'; g.font='bold 34px -apple-system,BlinkMacSystemFont,sans-serif';
-   g.fillText(wall.toFixed(2)+' мм', W*.5, yy-12);
+   g.textAlign='center'; g.font='bold 32px -apple-system,BlinkMacSystemFont,sans-serif';
+   g.fillText(wall.toFixed(2)+' мм', x0+band/2, yy-12);
+   if(addB>1){
+    g.strokeStyle='#c79a63'; g.lineWidth=1.5;
+    g.beginPath(); g.moveTo(x0+band,yy+22); g.lineTo(x0+tot,yy+22); g.stroke();
+    g.fillStyle='#c79a63'; g.font='17px -apple-system,sans-serif'; g.textAlign='left';
+    g.fillText('в рёбрах до '+(wall+add).toFixed(1)+' мм', x0+tot+10, yy+27)
+   }
    const lines=Math.max(1,Math.round(wall/0.42)), ok=wall>=0.8&&wall<=2.4;
-   g.font='19px -apple-system,BlinkMacSystemFont,sans-serif'; g.textAlign='left';
-   g.fillStyle='#948a80'; g.fillText(lines+' линии × 0,42 мм', 8, Hh-14);
+   g.font='18px -apple-system,BlinkMacSystemFont,sans-serif'; g.textAlign='left';
+   g.fillStyle='#948a80'; g.fillText(lines+' линии × 0,42 мм', 8, Hh-12);
    g.textAlign='right'; g.fillStyle=ok?'#8fd18a':'#ffd166';
-   g.fillText(ok?'печатается уверенно':wall<0.8?'тонко для сопла 0,4':'толсто: пластик и время', W-8, Hh-14)
+   g.fillText(ok?'печатается уверенно':wall<0.8?'тонко для сопла 0,4':'толсто: пластик и время', W-8, Hh-12)
   }
-  const wallCanvas=el('canvas'); wallCanvas.width=520; wallCanvas.height=246; wallCanvas.id='wallView';
-  wallCanvas.style.cssText='width:100%;height:auto;display:block;margin:2px 0 12px;border-radius:8px;background:#141110;border:1px solid #2f2822';
+  drawWallRef=drawWall;
+  const wallCanvas=el('canvas'); wallCanvas.width=520; wallCanvas.height=270; wallCanvas.id='wallView';
+  wallCanvas.style.cssText='width:100%;height:auto;display:block;margin:2px 0 10px;border-radius:8px;background:#141110;border:1px solid #2f2822';
   slider(host, { label: 'Толщина стенки', min: 0.4, max: 4, step: 0.05, value: p.wall, unit: ' мм', onInput: v => { p.wall = v; drawWall(); touch(true); } });
   host.append(wallCanvas); drawWall();
+  const guardRow=el('label','note');
+  const guardIn=el('input'); guardIn.type='checkbox'; guardIn.checked=!!studio.protect;
+  guardRow.append(guardIn,' Компенсация рёбер при экспорте'); host.append(guardRow);
+  const guardRange=slider(host,{label:'Утолщение рёбер до',value:studio.guardWidth,min:.4,max:2.5,step:.025,unit:' мм',onInput:v=>{studio.guardWidth=v;drawWall();touch(false)}});
+  guardRange.style.opacity=studio.protect?1:.4;
+  guardIn.onchange=()=>{studio.protect=guardIn.checked;guardRange.style.opacity=studio.protect?1:.4;drawWall();touch(false)};
   slider(host, { label: 'Асимметрия', min: -40, max: 40, step: 1, value: p.asym, unit: ' %', onInput: v => { p.asym = v; touch(true); } });
   slider(host, { label: 'Затухание рельефа к краям', min: 0, max: 0.4, step: 0.01, value: p.fade, unit: '', onInput: v => { p.fade = v; touch(true); } });
 
