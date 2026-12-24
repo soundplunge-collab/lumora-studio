@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.1  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.2  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -2813,10 +2813,31 @@ function renderForm() { cursor33();choose27();materialUI();printUI();
     host.append(light)
   }
   extraUI(host,p);
-  slider(host, { label: 'Высота', min: 40, max: 400, step: 1, value: p.height, unit: ' мм', onInput: v => { p.height = v; touch(true); } });
-  slider(host, { label: 'Диаметр снизу', min: 40, max: 420, step: 1, value: p.dBottom, unit: ' мм', onInput: v => { p.dBottom = v; touch(true); } });
-  slider(host, { label: 'Диаметр сверху', min: 20, max: 420, step: 1, value: p.dTop, unit: ' мм', onInput: v => { p.dTop = v; touch(true); } });
-  slider(host, { label: 'Максимальный Ø', min: 40, max: 460, step: 1, value: p.dMax, unit: ' мм', onInput: v => { p.dMax = v; touch(true); } });
+  if(!p.base34||!p.base34.h)p.base34={h:p.height,dB:p.dBottom,dT:p.dTop,dM:p.dMax};
+  const shapeRow=(lbl)=>{for(const r of host.querySelectorAll('.ctl')){const t=r.querySelector('.ctl-head span');if(t&&t.textContent===lbl)return r}return null};
+  const syncShape=()=>{
+   for(const [lbl,val] of [['Высота',p.height],['Диаметр снизу',p.dBottom],['Диаметр сверху',p.dTop],['Максимальный Ø',p.dMax]]){
+    const r=shapeRow(lbl); if(!r)continue;
+    const i=r.querySelector('input'); const v=r.querySelector('.ctl-val');
+    if(i)i.value=val; if(v)v.textContent=Math.round(val)+' мм'
+   }
+  };
+  const masterIn=slider(host, { label: 'Общий размер', min: 40, max: 160, step: 1, value: p.size34||100, unit: ' %', onInput: v => {
+    p.size34=v; const k=v/100, b=p.base34;
+    p.height=Math.max(40,Math.round(b.h*k));
+    p.dBottom=Math.max(40,Math.round(b.dB*k));
+    p.dTop=Math.max(20,Math.round(b.dT*k));
+    p.dMax=Math.max(40,Math.round(b.dM*k));
+    syncShape(); touch(true)
+  } });
+  const reanchor=()=>{
+   p.base34={h:p.height,dB:p.dBottom,dT:p.dTop,dM:p.dMax}; p.size34=100;
+   if(masterIn){masterIn.value=100;const r=masterIn.closest('.ctl');const v=r&&r.querySelector('.ctl-val');if(v)v.textContent='100 %'}
+  };
+  slider(host, { label: 'Высота', min: 40, max: 400, step: 1, value: p.height, unit: ' мм', onInput: v => { p.height = v; reanchor(); touch(true); } });
+  slider(host, { label: 'Диаметр снизу', min: 40, max: 420, step: 1, value: p.dBottom, unit: ' мм', onInput: v => { p.dBottom = v; reanchor(); touch(true); } });
+  slider(host, { label: 'Диаметр сверху', min: 20, max: 420, step: 1, value: p.dTop, unit: ' мм', onInput: v => { p.dTop = v; reanchor(); touch(true); } });
+  slider(host, { label: 'Максимальный Ø', min: 40, max: 460, step: 1, value: p.dMax, unit: ' мм', onInput: v => { p.dMax = v; reanchor(); touch(true); } });
   slider(host, { label: 'Положение макс. Ø', min: 0.05, max: 0.95, step: 0.01, value: p.maxPos, unit: '', onInput: v => { p.maxPos = v; touch(true); } });
   slider(host, { label: 'Кривизна профиля', min: 0.6, max: 4, step: 0.05, value: p.bulge, unit: '', onInput: v => { p.bulge = v; touch(true); } });
   function drawWall(){
