@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.5  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.6  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -1582,8 +1582,8 @@ const MOUNTS = {
   CUSTOM: { dia: null, label: 'Свой', note: 'любой диаметр' },
 };
 
-function layerDefault(type, count, depth, twist) {
-  return { on: true, type, count, depth, twist: twist || 0 };
+function layerDefault(type, count, depth, twist, wob, wf) {
+  return { on: true, type, count, depth, twist: twist || 0, wob: wob || 0, wf: wf || 2.5 };
 }
 function partDefaults(o) {
   return Object.assign({
@@ -1744,6 +1744,7 @@ function quality32(p,q){if(p.clay33?.length){q.nTh=Math.max(q.nTh,256);q.nZ=Math
  if(p.kind32==='grain'){q.nTh=Math.max(q.nTh,384);q.nZ=Math.max(q.nZ,196)}
  if(p.name32){q.nTh=Math.max(q.nTh,640);q.nZ=Math.max(q.nZ,Math.min(360,Math.ceil(p.height*1.65)))}
  if(p.kind32==='halo')q.nTh=Math.max(q.nTh,(p.num34||66)*8);
+ {const L=(p.layers||[]).filter(l=>l.on&&(l.wob||0)>0);if(L.length){const wf=Math.max(...L.map(l=>Math.abs(l.wf||2.5)));q.nZ=Math.max(q.nZ,Math.min(320,Math.ceil(wf*46)))}}
  if(['clover','fan','prism','puff'].includes(p.kind32)){q.nTh=Math.max(q.nTh,320);q.nZ=Math.max(q.nZ,p.kind32==='clover'?208:126)}
  if(p.open34&&!solo()){const k=2*(p.ports34||8);q.nTh=Math.ceil(Math.max(q.nTh,320)/k)*k}
  if(p.logo34&&p.logo34.on){
@@ -1790,7 +1791,7 @@ function radialFn(part, noise) {
     let mod = 0;
     for (let i = 0; i < layers.length; i++) {
       const L = layers[i];
-      const phase = L.count * (th / TAU) + L.count * (L.twist / 360) * t;
+      const phase = L.count * (th / TAU) + L.count * (L.twist / 360) * t + (L.wob || 0) * Math.sin(TAU * (L.wf || 2.5) * t);
       mod += L.depth * WAVES[L.type](phase);
     }
     mod *= env;
@@ -3036,6 +3037,10 @@ function renderLayers() {
     slider(box, { label: 'Количество', min: 1, max: 240, step: 1, value: L.count, unit: '', onInput: v => { L.count = Math.round(v); touch(true); } });
     slider(box, { label: 'Глубина', min: 0, max: 24, step: 0.1, value: L.depth, unit: ' мм', onInput: v => { L.depth = v; touch(true); } });
     slider(box, { label: 'Скручивание', min: -360, max: 360, step: 5, value: L.twist, unit: '°', onInput: v => { L.twist = v; touch(true); } });
+    if (Math.abs(L.depth) > 0.001) {
+      slider(box, { label: 'Покачивание рёбер', min: 0, max: 2, step: 0.05, value: L.wob || 0, unit: ' шага', onInput: v => { L.wob = v; touch(true); } });
+      if (L.wob > 0) slider(box, { label: 'Волн по высоте', min: 0.5, max: 8, step: 0.1, value: L.wf || 2.5, unit: '', onInput: v => { L.wf = v; touch(true); } });
+    }
     host.appendChild(box);
   });
 
@@ -3057,16 +3062,25 @@ const PRESETS = [
   { name: 'Скрутка', layers: [['saw', 42, 6, 210], ['sine', 12, 2, 60]], fade: 0.18, noise: 0.4, vw: 0 },
   { name: 'Рябь', layers: [['sine', 18, 4, 0], ['sine', 7, 2.6, 0]], fade: 0.15, noise: 0, vw: 3 },
   { name: 'Органика', layers: [['sine', 28, 5, 60]], fade: 0.2, noise: 2.6, vw: 1.2 },
+  { name: 'Пори', layers: [['sine', 84, 1.6, 0, 0.55, 2.6]], fade: 0.03, noise: 0.3, vw: 2.2, vwf: 5.2,
+    shape: { height: 190, dTop: 74, dBottom: 74, dMax: 87, maxPos: 0.5, bulge: 1, wall: 1.0,
+             sec34: { type: 'oval', aspect: 1.41, rot: 0 },
+             layers: [layerDefault('sine', 84, 1.6, 0, 0.55, 2.6)] },
+    baseShape: { height: 34, dTop: 64, dBottom: 72, dMax: 72, maxPos: 0.16, bulge: 1.2, wall: 2.2, floor: 3,
+                 sec34: { type: 'oval', aspect: 1.41, rot: 0 } } },
 ];
 
 function applyPreset(pre) {
   const p = state.parts[state.part];
   p.layers = [0, 1, 2].map(i => {
     const d = pre.layers[i];
-    return d ? { on: true, type: d[0], count: d[1], depth: d[2], twist: d[3] || 0 }
-             : { on: false, type: 'sine', count: 16, depth: 0, twist: 0 };
+    return d ? { on: true, type: d[0], count: d[1], depth: d[2], twist: d[3] || 0, wob: d[4] || 0, wf: d[5] || 2.5 }
+             : { on: false, type: 'sine', count: 16, depth: 0, twist: 0, wob: 0, wf: 2.5 };
   });
   p.fade = pre.fade; p.noiseAmp = pre.noise; p.vwaveAmp = pre.vw;
+  if (pre.vwf) p.vwaveFreq = pre.vwf;
+  if (pre.shape) Object.assign(p, JSON.parse(JSON.stringify(pre.shape)));
+  if (pre.baseShape && state.parts.base) Object.assign(state.parts.base, JSON.parse(JSON.stringify(pre.baseShape)));
   renderForm();renderLayers(); touch(false);
 }
 
