@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.4  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.5  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -2052,9 +2052,48 @@ function bottomLogoOff(p,x,z,rec){
  if(fx<-pad||fy<-pad)return 0;
  const patch=sstep((fx+pad)/pad)*sstep((fy+pad)/pad);
  if(patch<=0)return 0;
- const deep=lg.depth??1.2, floor=p.floor??2.4;
- const dep=lg.mode==='engrave'?Math.min(deep,Math.max(.3,floor-.9)):deep;
+ const dep=pocket34(lg,p);
+ if(lg.med34!==false)return dep*patch;
  return (lg.mode==='engrave'?1:-1)*dep*logoSample(X/wmm+.5,.5-Y/hmm)*patch
+}
+function pocket34(lg,p){
+ const deep=lg.depth??1.2, floor=p.floor??2.4;
+ return lg.mode==='engrave'?Math.min(deep,Math.max(.3,floor-.9)):deep
+}
+function logoMedallion(p,rec){
+ const lg=rec||p.logo34;
+ if(!lg||!lg.on||!logo34.a||lg.med34===false)return [];
+ const wmm=Math.max(6,lg.width||40), hmm=wmm*logo34.h/Math.max(1,logo34.w);
+ const d=Math.max(.9,pocket34(lg,p)), back=d+.55, bgh=d+.5, top=Math.min(.3,d-.45);
+ const s=Math.max(.10,Math.min(.3,wmm/150));
+ const nx=Math.max(6,Math.round(wmm/s)), ny=Math.max(6,Math.round(hmm/s));
+ const sx=wmm/nx, sy=hmm/ny;
+ const r0=Math.max(0,lg.rad??40), a0=(lg.ang||0)*Math.PI/180;
+ const cx=Math.cos(a0)*r0, cz=Math.sin(a0)*r0;
+ const rot=(lg.rot||0)*Math.PI/180, cs=Math.cos(rot), sn=Math.sin(rot);
+ const pos=[], topI=[], backI=[];
+ const put=(X,Y,y)=>{pos.push([cx+X*cs+Y*sn, y, cz-X*sn+Y*cs]); return pos.length-1};
+ for(let j=0;j<=ny;j++){
+  const t=[],b=[];
+  for(let i=0;i<=nx;i++){
+   const X=-wmm/2+i*sx, Y=hmm/2-j*sy;
+   const al=logoSample(X/wmm+.5,.5-Y/hmm);
+   t.push(put(X,Y,al>.5?top:bgh)); b.push(put(X,Y,back))
+  }
+  topI.push(t); backI.push(b)
+ }
+ const tri=[];
+ const push3=(a,b,c)=>tri.push([a,b,c]);
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const a=topI[j][i],b=topI[j][i+1],c=topI[j+1][i],d2=topI[j+1][i+1];
+  push3(a,c,b); push3(b,c,d2)
+ }
+ const bc=put(0,0,back);
+ const per=[];
+ for(let i=0;i<nx;i++){per.push([topI[0][i],topI[0][i+1],backI[0][i+1],backI[0][i]]);per.push([topI[ny][i+1],topI[ny][i],backI[ny][i],backI[ny][i+1]])}
+ for(let j=0;j<ny;j++){per.push([topI[j][0],topI[j+1][0],backI[j+1][0],backI[j][0]]);per.push([topI[j+1][nx],topI[j][nx],backI[j][nx],backI[j+1][nx]])}
+ for(const q of per){push3(q[0],q[1],q[2]);push3(q[0],q[2],q[3]);push3(bc,q[3],q[2])}
+ return tri.map(t=>[pos[t[0]],pos[t[1]],pos[t[2]]])
 }
 function deckLogo34(p,nTh,rIn,rOut,y,rec){
  const lg=rec||p.logo34, R0=Math.max(1,rOut(0)), span=Math.max(1,R0-rIn);
@@ -2158,7 +2197,10 @@ function buildSolid(part, q, caps=false) {
     }
   } else if(!base&&part.closed)add(roofFaces(part,nTh,outer,inner));else add(ringTriangles(Ro,topInner,H,nTh,true));
   if(j.ok&&!base&&solo()){
-    if(part.bot34&&part.bot34.on&&logo34.a)add(deckLogo34(part,nTh,20,t=>outer(0,t),0,part.bot34));
+    if(part.bot34&&part.bot34.on&&logo34.a){
+      add(deckLogo34(part,nTh,20,t=>outer(0,t),0,part.bot34));
+      const med=logoMedallion(part,part.bot34); if(med.length)add(med.flat())
+    }
     else add(ringTriangles(t=>outer(0,t),()=>20,0,nTh,false));
     add(gridTriangles(()=>20,nTh,1,0,4.5,true));
     add(ringTriangles(()=>j.r,()=>20,4.5,nTh,true));
