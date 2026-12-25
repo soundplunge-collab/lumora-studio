@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.6  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.7  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -2477,7 +2477,7 @@ function origExport(part) {
     const turns=Math.max(0,...part.layers.filter(l=>l.on&&l.depth).map(l=>Math.abs(l.count*l.twist/360)));
     return logoQ(part,{nTh:clamp(Math.ceil(maxC*8/4)*4,192,800),nZ:clamp(Math.ceil(Math.max(part.height/1.35,turns*10)),90,280)})
   }
-  return logoQ(part,{ nTh: clamp(Math.round(maxC * 6), 144, 432), nZ: clamp(Math.round(part.height / 1.5), 90, 260) });
+  return logoQ(part,{ nTh: clamp(Math.round(maxC * 8), 144, 720), nZ: clamp(Math.round(part.height / 1.2), 90, 280) });
 }
 
 function rebuild() {
@@ -3062,12 +3062,14 @@ const PRESETS = [
   { name: 'Скрутка', layers: [['saw', 42, 6, 210], ['sine', 12, 2, 60]], fade: 0.18, noise: 0.4, vw: 0 },
   { name: 'Рябь', layers: [['sine', 18, 4, 0], ['sine', 7, 2.6, 0]], fade: 0.15, noise: 0, vw: 3 },
   { name: 'Органика', layers: [['sine', 28, 5, 60]], fade: 0.2, noise: 2.6, vw: 1.2 },
-  { name: 'Пори', layers: [['sine', 84, 1.6, 0, 0.55, 2.6]], fade: 0.03, noise: 0.3, vw: 2.2, vwf: 5.2,
-    shape: { height: 190, dTop: 74, dBottom: 74, dMax: 87, maxPos: 0.5, bulge: 1, wall: 1.0,
+  { name: 'Пори', layers: [['sine', 84, 1.6, 0, 0.55, 2.6]], fade: 0.015, noise: 0.3, vw: 2.2, vwf: 5.2,
+    shape: { height: 190, dTop: 74, dBottom: 74, dMax: 87, maxPos: 0.5, bulge: 1, wall: 1.0, fade: 0.015,
              sec34: { type: 'oval', aspect: 1.41, rot: 0 },
              layers: [layerDefault('sine', 84, 1.6, 0, 0.55, 2.6)] },
-    baseShape: { height: 34, dTop: 64, dBottom: 72, dMax: 72, maxPos: 0.16, bulge: 1.2, wall: 2.2, floor: 3,
-                 sec34: { type: 'oval', aspect: 1.41, rot: 0 } } },
+    baseShape: { height: 30, dTop: 74, dBottom: 76, dMax: 77, maxPos: 0.35, bulge: 1.15, wall: 2.0, floor: 3,
+                 fade: 0.015, noiseAmp: 0.08, vwaveAmp: 0.9, vwaveFreq: 1,
+                 sec34: { type: 'oval', aspect: 1.41, rot: 0 },
+                 layers: [layerDefault('sine', 84, 1.6, 0, 0.55, 1)] } },
 ];
 
 function applyPreset(pre) {
