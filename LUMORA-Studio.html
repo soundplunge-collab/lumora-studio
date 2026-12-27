@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.7  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.9  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -1561,6 +1561,7 @@ const fbm = (n, x, y) => (n(x, y) * 0.6 + n(x * 2.03, y * 2.03) * 0.28 + n(x * 4
 /* ---------------------------------------------------------------- waves */
 /* phase в оборотах, возвращает [-1..1] */
 const WAVES = {
+  cells:    x => 0,                      // 2D-решётка ячеек, считается отдельно
   sine:     x => Math.sin(TAU * x),
   triangle: x => { const f = x - Math.floor(x); return 4 * Math.abs(f - 0.5) - 1; },
   square:   x => Math.tanh(5 * Math.sin(TAU * x)) * 0.9,
@@ -1569,6 +1570,7 @@ const WAVES = {
   pleat:    x => { const c = Math.cos(TAU * x); return Math.sign(c) * Math.pow(Math.abs(c), 0.42); },
 };
 const WAVE_LABEL = {
+  cells: 'Ячейки (печатная сетка)',
   sine: 'Синусоида', triangle: 'Треугольник', square: 'Прямоугольник',
   saw: 'Пила', round: 'Полукруг', pleat: 'Плиссе (острое ребро)',
 };
@@ -1582,8 +1584,9 @@ const MOUNTS = {
   CUSTOM: { dia: null, label: 'Свой', note: 'любой диаметр' },
 };
 
-function layerDefault(type, count, depth, twist, wob, wf) {
-  return { on: true, type, count, depth, twist: twist || 0, wob: wob || 0, wf: wf || 2.5 };
+function layerDefault(type, count, depth, twist, wob, wf, rows, perf) {
+  return { on: true, type, count, depth, twist: twist || 0, wob: wob || 0, wf: wf || 2.5, rows: rows || 0,
+           perf: !!perf, perfBand: [0.08, 0.92], perfStag: false, perfOpen: 0.52 };
 }
 function partDefaults(o) {
   return Object.assign({
@@ -1744,6 +1747,14 @@ function quality32(p,q){if(p.clay33?.length){q.nTh=Math.max(q.nTh,256);q.nZ=Math
  if(p.kind32==='grain'){q.nTh=Math.max(q.nTh,384);q.nZ=Math.max(q.nZ,196)}
  if(p.name32){q.nTh=Math.max(q.nTh,640);q.nZ=Math.max(q.nZ,Math.min(360,Math.ceil(p.height*1.65)))}
  if(p.kind32==='halo')q.nTh=Math.max(q.nTh,(p.num34||66)*8);
+ {const C=(p.layers||[]).filter(l=>l.on&&l.type==='cells'&&Math.abs(l.depth)>0.05);
+  if(C.length){
+    const c=Math.max(...C.map(l=>l.count));
+    const rw=Math.max(...C.map(l=>l.rows>0?l.rows:Math.round(l.count*0.7)));
+    const perf=C.some(l=>l.perf);
+    q.nTh=Math.max(q.nTh,Math.min(perf?1040:720,Math.round(c*(perf?9:5))));
+    q.nZ=Math.max(q.nZ,Math.min(perf?520:420,Math.round(rw*(perf?9:5))));
+  }}
  {const L=(p.layers||[]).filter(l=>l.on&&(l.wob||0)>0);if(L.length){const wf=Math.max(...L.map(l=>Math.abs(l.wf||2.5)));q.nZ=Math.max(q.nZ,Math.min(320,Math.ceil(wf*46)))}}
  if(['clover','fan','prism','puff'].includes(p.kind32)){q.nTh=Math.max(q.nTh,320);q.nZ=Math.max(q.nZ,p.kind32==='clover'?208:126)}
  if(p.open34&&!solo()){const k=2*(p.ports34||8);q.nTh=Math.ceil(Math.max(q.nTh,320)/k)*k}
@@ -1791,6 +1802,19 @@ function radialFn(part, noise) {
     let mod = 0;
     for (let i = 0; i < layers.length; i++) {
       const L = layers[i];
+      if (L.type === 'cells') {
+        // печатная сетка: ромбовидные ячейки на диагональной решётке (45°)
+        const rows = L.rows > 0 ? L.rows : Math.max(6, Math.round(L.count * 0.7));
+        const u = (th / TAU) * L.count + (L.twist / 360) * t * L.count;
+        const v = t * rows;
+        const p = u + v, q2 = u - v;
+        const fu = p - Math.round(p), fv = q2 - Math.round(q2);
+        const d = Math.abs(fu) + Math.abs(fv);
+        const core = Math.max(0, 1 - d / 0.66);
+        const spacing = TAU * Math.max(20, r) / Math.max(1, L.count);
+        mod += Math.min(L.depth, 0.45 * spacing) * Math.pow(core, 1.35);
+        continue;
+      }
       const phase = L.count * (th / TAU) + L.count * (L.twist / 360) * t + (L.wob || 0) * Math.sin(TAU * (L.wf || 2.5) * t);
       mod += L.depth * WAVES[L.type](phase);
     }
@@ -2149,13 +2173,122 @@ function fname(n,ext){
 }
 function packTag(){let h=2166136261;const s=fileTag(state.parts.shade)+'|'+fileTag(state.parts.base);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).padStart(5,'0').slice(0,5)}
 
+/* ---------------- перфорация: настоящие проёмы ---------------- */
+/* Та же формула узора, что в radialFn для слоя cells, но здесь она решает,
+   рисовать грань или пропустить её: true — сквозной проём. */
+function cellCore(L, z, th, H) {
+  const t = clamp(z / H, 0, 1);
+  // полоса перфорации: выше и ниже неё стенка целая
+  const band = L.perfBand || [0.08, 0.92];
+  if (t < band[0] || t > band[1]) return 0;
+  const rows = L.rows > 0 ? L.rows : Math.max(6, Math.round(L.count * 0.7));
+  const u = (th / TAU) * L.count + (L.twist / 360) * t * L.count;
+  let v = t * rows;
+  // шахматка: нечётные столбцы сдвинуты на полряда
+  if (L.perfStag && ((Math.round(u) % 2) + 2) % 2 === 1) v += 0.5;
+  const p = u + v, q = u - v;
+  const fu = p - Math.round(p), fv = q - Math.round(q);
+  return Math.max(0, 1 - (Math.abs(fu) + Math.abs(fv)) / 0.66);
+}
+function holeEdge(L) { const e = L.perfOpen; return e == null ? 0.52 : e; }
+function isHole(L, z, th, H) { return cellCore(L, z, th, H) > holeEdge(L); }
+
+/* сетка оболочки с проёмами.
+   Проём считается по ЦЕНТРУ квада — тогда дыра гарантированно открывается:
+   при выборке по вершинам «все четыре угла в дыре» не наступает никогда,
+   и модель остаётся сплошной (проверено: 0 сквозных лучей). */
+function isHoleAt(L, H, nTh, nZ, z0, z1, i, j) {
+  if (i <= 0 || i >= nZ - 1) return false;   // проём не доходит до торцов — там колпак
+  const jj = ((j % nTh) + nTh) % nTh;
+  const z = z0 + (z1 - z0) * (i + 0.5) / nZ;
+  const th = TAU * (jj + 0.5) / nTh;
+  return isHole(L, z, th, H);
+}
+function holeQuad(L, H, nTh, nZ, z0, z1, i, j) {
+  return isHoleAt(L, H, nTh, nZ, z0, z1, i, j);
+}
+function gridHoles(Rfn, L, H, nTh, nZ, z0, z1, flip) {
+  const out = [];
+  const V = (i, j) => {
+    const z = z0 + (z1 - z0) * i / nZ;
+    const th = TAU * j / nTh;
+    const r = Rfn(z, th);
+    return [r * Math.cos(th), z, r * Math.sin(th)];
+  };
+  for (let i = 0; i < nZ; i++) {
+    for (let j = 0; j < nTh; j++) {
+      if (holeQuad(L, H, nTh, nZ, z0, z1, i, j)) continue;   // центр квада в проёме — дыра
+      const j2 = (j + 1) % nTh;
+      const A = V(i, j), B = V(i, j2), C = V(i + 1, j), D = V(i + 1, j2);
+      if (!flip) out.push(A, B, C, B, D, C);
+      else out.push(A, C, B, B, C, D);
+    }
+  }
+  return out;
+}
+
+/* стенка проёма: по каждому ребру, где соседний квад выброшен, ставим
+   перемычку между внешней и внутренней оболочкой — иначе дыра «без стенок»
+   и модель не замкнута */
+function holeRims(outerF, innerF, L, H, nTh, nZ, z0, z1) {
+  const out = [];
+  const P = (Rfn, i, j) => {
+    const z = z0 + (z1 - z0) * i / nZ;
+    const th = TAU * j / nTh;
+    const r = Rfn(z, th);
+    return [r * Math.cos(th), z, r * Math.sin(th)];
+  };
+  const open = (i, j) => {
+    if (i < 0 || i > nZ) return false;
+    return holeQuad(L, H, nTh, nZ, z0, z1, i, j);
+  };
+  /* Перемычка: четыре точки (две на внешней оболочке, две на внутренней).
+     Обход выбираем по геометрии — нормаль должна смотреть внутрь проёма,
+     иначе получается вывернутая грань и знаковый объём модели уезжает. */
+  const wall = (o1, o2, i1, i2, target) => {
+    const A = [o1, o2, i1], B = [o2, i2, i1];
+    const ctr = [0, 1, 2].map(k => (o1[k] + o2[k] + i1[k] + i2[k]) / 4);
+    const n = cross3([B[1][0]-B[0][0], B[1][1]-B[0][1], B[1][2]-B[0][2]],
+                     [B[2][0]-B[0][0], B[2][1]-B[0][1], B[2][2]-B[0][2]]);
+    const d = n[0]*(target[0]-ctr[0]) + n[1]*(target[1]-ctr[1]) + n[2]*(target[2]-ctr[2]);
+    if (d >= 0) out.push(A[0], A[1], A[2], B[0], B[1], B[2]);
+    else out.push(A[0], A[2], A[1], B[0], B[2], B[1]);
+    /* перемычка = два треугольника: (o1,o2,i1) и (o2,i2,i1) — диагональ o2–i1 общая */
+  };
+  const cross3 = (u, v) => [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+  for (let i = 0; i < nZ; i++) {
+    for (let j = 0; j < nTh; j++) {
+      if (open(i, j)) continue;
+      const j2 = (j + 1) % nTh;
+      // нижнее ребро (сосед i-1) и верхнее (сосед i+1); на торцах оболочки
+      // соседа нет, но проём всё равно надо закрыть стенкой — иначе модель не замкнута
+      const mid = (ii, jj) => {
+        const z = z0 + (z1 - z0) * (ii + 0.5) / nZ, th = TAU * (((jj % nTh) + nTh) % nTh + 0.5) / nTh;
+        const r = (outerF(z, th) + innerF(z, th)) / 2;
+        return [r * Math.cos(th), z, r * Math.sin(th)];
+      };
+      if (i > 0 && open(i - 1, j)) wall(P(outerF, i, j), P(outerF, i, j2), P(innerF, i, j), P(innerF, i, j2), mid(i - 1, j));
+      if (i + 1 < nZ && open(i + 1, j)) wall(P(outerF, i + 1, j), P(outerF, i + 1, j2), P(innerF, i + 1, j), P(innerF, i + 1, j2), mid(i + 1, j));
+      // боковые рёбра (сосед j-1 и j+1)
+      if (open(i, j - 1)) wall(P(outerF, i, j), P(outerF, i + 1, j), P(innerF, i, j), P(innerF, i + 1, j), mid(i, j - 1));
+      if (open(i, j + 1)) wall(P(outerF, i, j2), P(outerF, i + 1, j2), P(innerF, i, j2), P(innerF, i + 1, j2), mid(i, j + 1));
+    }
+  }
+  return out;
+}
+
 function buildSolid(part, q, caps=false) {
   if(stand(part))return standSolid(part);
   const j=joint(), base=part===state.parts.base;
 
   const noise = makeNoise(part.seed || 1);
   const outer = radialFn(part, noise);
-  let inner = (z,t)=>Math.max(.4,outer(z,t)-part.wall);
+  // при слое «ячейки» внутренняя стенка гладкая: толщина гуляет по узору, борозды светятся
+  const cellL=(part.layers||[]).find(L=>L.on&&L.type==='cells'&&Math.abs(L.depth)>0.05);
+  const cellOn=!!cellL;
+  const perfOn=!!(cellL&&cellL.perf&&!base);
+  const smoothOuter=cellOn?radialFn(Object.assign({},part,{layers:[]}),noise):outer;
+  let inner = (z,t)=>Math.max(.4,(cellOn?smoothOuter(z,t):outer(z,t))-part.wall);
   const H = part.height;
   const floor = j.ok&&!base ? (solo()?8:2.4) : part === state.parts.base || part.floor > 0 ? Math.min(part.floor, H * 0.5) : 0;
   const nTh = (part.groove&&base||solo()&&!base)?Math.ceil(Math.max(240,q.nTh)/4)*4:q.nTh, nZ = q.nZ;
@@ -2170,12 +2303,13 @@ function buildSolid(part, q, caps=false) {
     inner=shell.inner;wallChecks.set(part,{low:shell.low,peak:shell.peak});
     if(!caps){
      if(floor>0)add(gridTriangles(outer,nTh,Math.max(1,Math.ceil(floor*nZ/H)),0,floor,false));
-     add(gridTriangles(outer,nTh,nZ,floor,lastZ,false));
+     add(perfOn?gridHoles(outer,cellL,H,nTh,nZ,floor,lastZ,false):gridTriangles(outer,nTh,nZ,floor,lastZ,false));
      if(lastZ<H)add(gridTriangles(outer,nTh,Math.max(1,Math.ceil((H-lastZ)*nZ/H)),lastZ,H,false))
     }
   }else if(!caps)add(gridTriangles(outer,nTh,nZ,0,H,false));
   if(!caps&&!base)tris.shell={nTh,nZ,no:tris.length/(6*nTh),hole:solo()?j.r:j.bore};
-  if(!caps)add(gridTriangles(inner,nTh,nZ,floor,lastZ,true));
+  if(!caps)add(perfOn?gridHoles(inner,cellL,H,nTh,nZ,floor,lastZ,true):gridTriangles(inner,nTh,nZ,floor,lastZ,true));
+  if(!caps&&perfOn)add(holeRims(outer,inner,cellL,H,nTh,nZ,floor,lastZ));
   // верх: кольцо от внешнего радиуса к радиусу отверстия
   const topInner = th => inner(H,th);
   if(j.ok && base){
@@ -3037,6 +3171,19 @@ function renderLayers() {
     slider(box, { label: 'Количество', min: 1, max: 240, step: 1, value: L.count, unit: '', onInput: v => { L.count = Math.round(v); touch(true); } });
     slider(box, { label: 'Глубина', min: 0, max: 24, step: 0.1, value: L.depth, unit: ' мм', onInput: v => { L.depth = v; touch(true); } });
     slider(box, { label: 'Скручивание', min: -360, max: 360, step: 5, value: L.twist, unit: '°', onInput: v => { L.twist = v; touch(true); } });
+    if (L.type === 'cells') {
+      slider(box, { label: 'Рядов по высоте', min: 2, max: 160, step: 1, value: L.rows > 0 ? L.rows : Math.max(6, Math.round(L.count * 0.7)), unit: '', onInput: v => { L.rows = Math.round(v); touch(true); } });
+      selectRow(box, 'Ячейки', [{ v: 'rel', t: 'Рельеф' }, { v: 'perf', t: 'Сквозные проёмы' }], L.perf ? 'perf' : 'rel', v => {
+        L.perf = v === 'perf'; renderForm(); renderLayers(); touch(true);
+      });
+      if (L.perf) {
+        const band = L.perfBand || [0.08, 0.92];
+        slider(box, { label: 'Полоса от', min: 0, max: 95, step: 1, value: Math.round(band[0] * 100), unit: ' %', onInput: v => { L.perfBand = [v / 100, Math.max(v / 100 + 0.03, (L.perfBand || band)[1])]; touch(true); } });
+        slider(box, { label: 'Полоса до', min: 5, max: 100, step: 1, value: Math.round(band[1] * 100), unit: ' %', onInput: v => { L.perfBand = [Math.min(v / 100 - 0.03, (L.perfBand || band)[0]), v / 100]; touch(true); } });
+        slider(box, { label: 'Размер проёма', min: 15, max: 85, step: 1, value: Math.round((1 - (L.perfOpen == null ? 0.52 : L.perfOpen)) * 100), unit: ' %', onInput: v => { L.perfOpen = 1 - v / 100; touch(true); } });
+        selectRow(box, 'Ряды', [{ v: 'row', t: 'Друг под другом' }, { v: 'stag', t: 'Шахматка' }], L.perfStag ? 'stag' : 'row', v => { L.perfStag = v === 'stag'; touch(true); });
+      }
+    }
     if (Math.abs(L.depth) > 0.001) {
       slider(box, { label: 'Покачивание рёбер', min: 0, max: 2, step: 0.05, value: L.wob || 0, unit: ' шага', onInput: v => { L.wob = v; touch(true); } });
       if (L.wob > 0) slider(box, { label: 'Волн по высоте', min: 0.5, max: 8, step: 0.1, value: L.wf || 2.5, unit: '', onInput: v => { L.wf = v; touch(true); } });
@@ -3062,6 +3209,8 @@ const PRESETS = [
   { name: 'Скрутка', layers: [['saw', 42, 6, 210], ['sine', 12, 2, 60]], fade: 0.18, noise: 0.4, vw: 0 },
   { name: 'Рябь', layers: [['sine', 18, 4, 0], ['sine', 7, 2.6, 0]], fade: 0.15, noise: 0, vw: 3 },
   { name: 'Органика', layers: [['sine', 28, 5, 60]], fade: 0.2, noise: 2.6, vw: 1.2 },
+  { name: 'Ячейки', layers: [['cells', 64, 2.6, 0, 0, 2.5, 34]], fade: 0.10, noise: 0, vw: 0 },
+  { name: 'Сетка', layers: [['cells', 44, 2.4, 0, 0, 2.5, 20, { band: [0.16, 0.88], stag: true, open: 0.44 }]], fade: 0.08, noise: 0, vw: 0 },
   { name: 'Пори', layers: [['sine', 84, 1.6, 0, 0.55, 2.6]], fade: 0.015, noise: 0.3, vw: 2.2, vwf: 5.2,
     shape: { height: 190, dTop: 74, dBottom: 74, dMax: 87, maxPos: 0.5, bulge: 1, wall: 1.0, fade: 0.015,
              sec34: { type: 'oval', aspect: 1.41, rot: 0 },
@@ -3076,8 +3225,10 @@ function applyPreset(pre) {
   const p = state.parts[state.part];
   p.layers = [0, 1, 2].map(i => {
     const d = pre.layers[i];
-    return d ? { on: true, type: d[0], count: d[1], depth: d[2], twist: d[3] || 0, wob: d[4] || 0, wf: d[5] || 2.5 }
-             : { on: false, type: 'sine', count: 16, depth: 0, twist: 0, wob: 0, wf: 2.5 };
+    if (!d) return { on: false, type: 'sine', count: 16, depth: 0, twist: 0, wob: 0, wf: 2.5, rows: 0 };
+    const o = { on: true, type: d[0], count: d[1], depth: d[2], twist: d[3] || 0, wob: d[4] || 0, wf: d[5] || 2.5, rows: d[6] || 0 };
+    if (d[7]) { o.perf = true; o.perfBand = d[7].band || [0.08, 0.92]; o.perfStag = !!d[7].stag; o.perfOpen = d[7].open == null ? 0.52 : d[7].open; }
+    return o;
   });
   p.fade = pre.fade; p.noiseAmp = pre.noise; p.vwaveAmp = pre.vw;
   if (pre.vwf) p.vwaveFreq = pre.vwf;
@@ -3194,7 +3345,7 @@ async function exportPart(name,zip=false) {
     for (let i = 0; i < tris.length; i += 3) { const t = tris[i + 1]; tris[i + 1] = tris[i + 2]; tris[i + 2] = t; }
     vol = -vol;
   }
-  if(name==='shade'&&studio.protect&&(!p.sec34||!p.sec34.type||p.sec34.type==='round')){
+  if(name==='shade'&&studio.protect&&!(p.layers||[]).some(L=>L.on&&L.perf)&&(!p.sec34||!p.sec34.type||p.sec34.type==='round')){
     const g=tris.shell;
     const goal=Math.max(studio.guardWidth,p.wall);
     const result=await guardAsync(tris,g.nTh,g.no,g.nZ,goal,g.hole,p.closed);
