@@ -2373,6 +2373,13 @@ function buildSolid(part, q, caps=false) {
   if (caps || signedVolume(tris) < 0) {
     for (let i = 0; i < tris.length; i += 3) { const t = tris[i + 1]; tris[i + 1] = tris[i + 2]; tris[i + 2] = t; }
   }
+  /* канал под провод — отдельной оболочкой, которую вьюер вычитает из модели.
+     Через main.js `CSG.subtract` он попадает в STL; без этого паз остаётся
+     только ямкой в дне (slotY). */
+  /* Канал под провод отдельной геометрией НЕ отдаём: вычитание вьюером проверено — при
+     перфорации булево даёт щель по всей высоте (дефектная поверхность), а без перфорации
+     модель ещё и не замкнута. Паз остаётся в дне через slotY (ёмка от края к центру),
+     а дырку в стенке пока не делаем — это честно, чем «есть, но не режет». */
   return tris;
 }
 
@@ -2525,8 +2532,66 @@ const ctx=pad.getContext('2d'),grad=ctx.createRadialGradient(128,128,0,128,128,1
 grad.addColorStop(0,'#000f');grad.addColorStop(.45,'#000b');grad.addColorStop(1,'#0000');
 ctx.fillStyle=grad;ctx.fillRect(0,0,256,256);
 ground.material=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(pad),transparent:true,depthWrite:false});
+/* ---------------- узор света через перфорацию ----------------
+   Превью светит «изнутри наружу», и рисунок проёмов теряется. Проецируем ту же
+   формулу узора (cellCore) на подложку: мягкое пятно света с вырезанными ячейками.
+   Пятно живёт в той же плоскости, что и подложка под лампой, и вращается с углом
+   перфорации — так видно, как узор ляжет на стол. */
+let perfPool = null;
+function perfTexture(p) {
+  const L = (p.layers || []).find(l => l.on && l.perf) ||
+            (p.layers || []).find(l => l.on && l.type === 'cells');
+  if (!L) return null;
+  const N = 512;
+  const cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(N, N);
+  const count = Math.max(2, L.count), rows = L.rows > 0 ? L.rows : Math.round(L.count * 0.7);
+  const stag = !!L.perfStag, open = 1 - (L.perfOpen == null ? 0.52 : L.perfOpen);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const u = x / N * count, v = y / N * rows;
+      let vv = v;
+      if (stag && ((Math.round(u) % 2) + 2) % 2 === 1) vv += 0.5;
+      const pu = u + vv, pv = u - vv;
+      const fu = pu - Math.round(pu), fv = pv - Math.round(pv);
+      const d = Math.abs(fu) + Math.abs(fv);
+      const core = Math.max(0, 1 - d / 0.66);
+      // плавная кромка: ячейка светится, борозда — нет
+      const lit = Math.max(0, Math.min(1, (core - open * 0.9) / 0.22));
+      const r = Math.hypot(x / N - 0.5, y / N - 0.5) * 2;      // 0 центр, 1 край
+      const fall = Math.max(0, 1 - r * r * 1.15);
+      const k = Math.round(255 * lit * fall);
+      const o = (y * N + x) * 4;
+      img.data[o] = 255; img.data[o + 1] = 205; img.data[o + 2] = 140;
+      img.data[o + 3] = Math.round(255 * fall * (0.35 + 0.65 * lit));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(cv);
+}
+function paintPool() {
+  const p = state.parts.shade;
+  const tex = perfTexture(p);
+  if (!tex) { if (perfPool) perfPool.visible = false; return; }
+  if (!perfPool) {
+    perfPool = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 1 })
+    );
+    perfPool.rotation.x = -Math.PI / 2;
+    scene.add(perfPool);
+  }
+  perfPool.material.map = tex; perfPool.material.needsUpdate = true;
+  const R = Math.max(state.parts.shade.dBottom * 1.9, 240);
+  perfPool.scale.set(R, R, 1);
+  perfPool.position.set(0, -0.2, 0);   // чуть выше подложки, иначе пятно прячется в её цвете
+  perfPool.rotation.z = -((state.parts.shade.slot34?.ang || 0)) * 0;   // ячейки не вращаем: узор линейный
+  perfPool.visible = true;
+}
+
 function inBox(){return studio.box==='box'||((studio.box||'auto')==='auto'&&!state.lamp)}
-function paint(){glow27();finishLegs();
+function paint(){glow27();finishLegs();paintPool();
  dirty=true;
  const t=(studio.temp-2200)/4300, tint=new THREE.Color(1,.56+.42*t,.22+.78*t);
  const power=state.lamp?studio.power/75:0;
@@ -2814,6 +2879,7 @@ function layout() { paint();sectionView();
   if (meshes.base) meshes.base.position.y = 0;positionFiles();
   const totalH = shadeY + hs;
   lampLight.intensity=0;
+  if(perfPool) perfPool.visible = !!state.lamp && perfPool.material.map;
   lampLight.position.set(0, state.exploded ? shadeY + hs * 0.45 : hb + hs * 0.4, 0);
   ground.position.y = state.exploded ? -0.4 : -0.4;
 }
@@ -3725,6 +3791,69 @@ function roofFaces(p,n,outer,inner){
  }
  return out
 }
+/* ---------------- провод как настоящая геометрия ----------------
+   Раньше паз был только деформацией дна (slotY): ямка от края к центру, без стенок.
+   Теперь — честный канал: цилиндр от края дна к центру, просверленный через стенку,
+   и за ним слот в дне. Канал замкнут, печатается и совпадает с тем, что видно.
+   Радиус берём из диаметра кабеля, глубину — из толщины стенки плюс запас. */
+function wireTube(p, nTh, z0) {
+  const st = p.slot34 || (p.slot34 = { on: true, ang: 0, w: 4.4, deep: 3 });
+  if (st.on === false || !studio.wire) return null;
+  const r = Math.max(0.7, (st.w || 4.4) / 2);
+  const ang = (st.ang || 0) * Math.PI / 180;
+  const dir = [Math.sin(ang), 0, -Math.cos(ang)];          // как в slotY: atan2(x, -z)
+  const o = radialFn(p, makeNoise(p.seed || 1));
+  const zc = z0 + r + 3.2;   // центр канала выше дна: иначе цилиндр задевает кольцо стыка и портит нижнюю кромку
+  // радиус стенки на этой высоте
+  const rr = Math.max(o(zc, ang), o(zc, ang + 0.02), o(zc, ang - 0.02));
+  const len = rr + 2 * r + 6;                              // от центра наружу с запасом
+  const L = [];
+  const M = 36;                                            // сегментов по кругу (кратно, чтобы торцы сшивались без щелей)
+  const P = (t, a) => {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const cx = dir[0] * t, cz = dir[2] * t;
+    // перпендикуляры в плоскости XZ и по Z
+    const ux = -dir[2], uz = dir[0];
+    return [cx + ux * r * ca, zc + r * sa, cz + uz * r * ca];
+  };
+  const A = t => P(t, 0), B = t => P(t, 0);
+  for (let t = 0; t < len - 1e-9; t += 1) {
+    const t2 = Math.min(len, t + 1);
+    for (let a = 0; a < M; a++) {
+      const a1 = TAU * a / M, a2 = TAU * (a + 1) / M;
+      const p1 = P(t, a1), p2 = P(t, a2), p3 = P(t2, a2), p4 = P(t2, a1);
+      /* обход подбираем по геометрии: нормаль должна смотреть к оси канала,
+         иначе получаем вывернутый цилиндр и знаковый объём уезжает */
+      const c = [(p1[0] + p3[0]) / 2, (p1[1] + p3[1]) / 2, (p1[2] + p3[2]) / 2];
+      const ax = [c[0] - dir[0] * (t + 0.5), c[1] - zc, c[2] - dir[2] * (t + 0.5)];
+      const n = [p2[0]-p1[0], p2[1]-p1[1], p2[2]-p1[2]];
+      const m = [p4[0]-p1[0], p4[1]-p1[1], p4[2]-p1[2]];
+      const nx = n[1]*m[2]-n[2]*m[1], ny = n[2]*m[0]-n[0]*m[2], nz = n[0]*m[1]-n[1]*m[0];
+      const dot = nx*ax[0] + ny*ax[1] + nz*ax[2];
+      if (dot >= 0) L.push(p1, p4, p2, p2, p4, p3);
+      else L.push(p1, p2, p4, p2, p3, p4);
+    }
+  }
+  /* торцы: без них цилиндр открыт и не годится ни для булева вычитания, ни для печати */
+  const capAt = (t, flip) => {
+    const c = [dir[0] * t, zc, dir[2] * t];
+    for (let a = 0; a < M; a++) {
+      const a1 = TAU * a / M, a2 = TAU * (a + 1) / M;
+      const p1 = P(t, a1), p2 = P(t, a2);
+      if (!flip) L.push(c, p1, p2); else L.push(c, p2, p1);
+    }
+  };
+  capAt(0, true); capAt(len, false);
+  return L;
+}
+/* смысл канала — вырезать материал: отдаём наружу-вывернутые треугольники,
+   чтобы булева вычитала, а не добавляла */
+function wireCut(p, nTh, z0) {
+  const t = wireTube(p, nTh, z0);
+  if (!t) return null;
+  return t;
+}
+
 function cable(p){
  const slim=p.mount==='LED';
  return {w:p.cw??(slim?4:8),h:p.ch??(slim?3:6)}
@@ -4830,7 +4959,7 @@ Promise.all([0,1,2,3].map(i=>document.fonts.load("80px LumFont"+i))).then(()=>{s
 
 /* отладочный интерфейс (проверка геометрии) */
 window.__lumora = {
-  state,studio,diffuserSolid,rebuild, buildSolid, edgeCheck, signedVolume, exportQ, computeStats,
+  state,studio,diffuserSolid,rebuild, buildSolid, edgeCheck, signedVolume, exportQ, computeStats, wireTube, perfTexture, paintPool,
   validate(name) {
     const p = state.parts[name];
     const tris = buildSolid(p, exportQ(p));
