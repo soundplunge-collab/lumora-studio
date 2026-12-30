@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>5.7  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>5.8  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="projSave" title="Сохранить проект: все параметры и логотип">Сохранить проект</button><button class="hbtn" id="projOpen" title="Открыть проект (.json)">Открыть проект</button>
     <button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
@@ -3289,7 +3289,7 @@ window.addEventListener('resize', resize);
 let cableMesh=null, cableKey='';
 function updateCable(){
  const st=state.parts.shade.slot34||{};
- const on=st.on!==false&&studio.wire&&!!state.lamp&&!solo();
+ const on=st.on!==false&&studio.wire&&!!state.lamp&&(typeof showKit==='undefined'?true:showKit);
  const R=(state.parts.shade.dBottom||180)/2;
  const key=on+'|'+(st.ang||0)+'|'+(st.w||4.4)+'|'+(st.deep||3)+'|'+R;
  if(key===cableKey)return; cableKey=key;
