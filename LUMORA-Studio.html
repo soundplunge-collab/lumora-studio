@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>5.6  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>5.7  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="projSave" title="Сохранить проект: все параметры и логотип">Сохранить проект</button><button class="hbtn" id="projOpen" title="Открыть проект (.json)">Открыть проект</button>
     <button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
@@ -3289,7 +3289,7 @@ window.addEventListener('resize', resize);
 let cableMesh=null, cableKey='';
 function updateCable(){
  const st=state.parts.shade.slot34||{};
- const on=st.on!==false&&studio.wire&&!!state.lamp;
+ const on=st.on!==false&&studio.wire&&!!state.lamp&&!solo();
  const R=(state.parts.shade.dBottom||180)/2;
  const key=on+'|'+(st.ang||0)+'|'+(st.w||4.4)+'|'+(st.deep||3)+'|'+R;
  if(key===cableKey)return; cableKey=key;
@@ -3298,13 +3298,11 @@ function updateCable(){
  const a=(st.ang||0)*Math.PI/180, dx=Math.sin(a), dz=-Math.cos(a);
  const y0=Math.min(3.2,Math.max(1.4,(st.deep||4)*0.6));
  const pts=[
-  new THREE.Vector3(dx*(R+22)+dz*8, -24, dz*(R+22)-dx*8),
-  new THREE.Vector3(dx*(R+13)+dz*4, -10, dz*(R+13)-dx*4),
-  new THREE.Vector3(dx*(R+2), y0-0.3, dz*(R+2)),
-  new THREE.Vector3(dx*(R-6), y0+0.4, dz*(R-6)),
-  new THREE.Vector3(dx*(R*0.45), y0+3.5, dz*(R*0.45)),
-  new THREE.Vector3(dx*7, 16, dz*7),
-  new THREE.Vector3(0, 23, 0)
+  new THREE.Vector3(dx*(R+34)+dz*10, -22, dz*(R+34)-dx*10),
+  new THREE.Vector3(dx*(R+20)+dz*6, -8, dz*(R+20)-dx*6),
+  new THREE.Vector3(dx*(R+8), y0-1.2, dz*(R+8)),
+  new THREE.Vector3(dx*(R+2), y0, dz*(R+2)),
+  new THREE.Vector3(dx*(R-2.5), y0, dz*(R-2.5))
  ];
  const curve=new THREE.CatmullRomCurve3(pts);
  const g=new THREE.TubeGeometry(curve,44,1.5,10,false);
