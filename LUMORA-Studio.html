@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.9  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>5.0  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="projSave" title="Сохранить проект: все параметры и логотип">Сохранить проект</button><button class="hbtn" id="projOpen" title="Открыть проект (.json)">Открыть проект</button>
     <button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
@@ -2513,6 +2513,13 @@ function rebuild() {
     if(name==='base'&&part.groove){
      const j=joint();for(let i=0;i<g.pos.length;i+=3)g.pos[i+1]=notch(part,j,g.pos[i],g.pos[i+1],g.pos[i+2],q.nTh)
     }
+    if(name==='base'&&(state.parts.shade.slot34||{}).on){
+     const Rb=Math.max(10,(part.dBottom||140)/2-4.5);
+     for(let i=0;i<g.pos.length;i+=3){
+      const x=g.pos[i],y=g.pos[i+1],z=g.pos[i+2];
+      if(y<5&&Math.hypot(x,z)>Rb)g.pos[i+1]=slotY(x,y,z,q.nTh)
+     }
+    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(g.nrm, 3));
@@ -4313,6 +4320,17 @@ function panel32(host,p){
   }
  }
  if(p===state.parts.base){
+ const stB=state.parts.shade.slot34||(state.parts.shade.slot34={on:true,ang:0,w:4.4,deep:3});
+ box.append(el('div','sect-h','Выемка под провод'));
+ const cbB=el('label','row'),ciB=el('input');ciB.type='checkbox';ciB.id='slotBase';ciB.checked=stB.on!==false;
+ cbB.append(ciB,el('span','','Вырезать паз в дне основания'));
+ ciB.onchange=()=>{stB.on=ciB.checked;touch(false)};box.append(cbB);
+ if(stB.on!==false){
+  knob(stB,'ang','Поворот',0,360,1,0,'°');
+  knob(stB,'w','Ширина',2,16,.5,4.4,' мм');
+  knob(stB,'deep','Глубина',1,4.5,.25,3,' мм');
+  box.append(el('div','note','Паз прорезает кромку дна основания — туда выходит провод.'))
+ }
  box.append(el('div','sect-h','Подпись на боку'));
  const name=el('input');name.id='name32';name.maxLength=6;name.placeholder='Антон';name.value=p.name32||'';box.append(name);
  const preview=el('div','sample33');
