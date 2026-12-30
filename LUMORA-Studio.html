@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>5.1  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>5.2  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="projSave" title="Сохранить проект: все параметры и логотип">Сохранить проект</button><button class="hbtn" id="projOpen" title="Открыть проект (.json)">Открыть проект</button>
     <button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
@@ -2513,13 +2513,6 @@ function rebuild() {
     if(name==='base'&&part.groove){
      const j=joint();for(let i=0;i<g.pos.length;i+=3)g.pos[i+1]=notch(part,j,g.pos[i],g.pos[i+1],g.pos[i+2],q.nTh)
     }
-    if(name==='base'&&(state.parts.shade.slot34||{}).on){
-     const Rb=Math.max(10,(part.dBottom||140)/2-4.5);
-     for(let i=0;i<g.pos.length;i+=3){
-      const x=g.pos[i],y=g.pos[i+1],z=g.pos[i+2];
-      if(y<5&&Math.hypot(x,z)>Rb)g.pos[i+1]=slotY(x,y,z,q.nTh)
-     }
-    }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(g.nrm, 3));
@@ -3226,6 +3219,32 @@ function resize() {
   frame();
 }
 window.addEventListener('resize', resize);
+// ——— условный кабель, выходящий из паза (только для просмотра, в STL не идёт) ———
+let cableMesh=null, cableKey='';
+function updateCable(){
+ const st=state.parts.shade.slot34||{};
+ const on=st.on!==false&&studio.wire;
+ const R=(state.parts.shade.dBottom||180)/2;
+ const key=on+'|'+(st.ang||0)+'|'+(st.w||4.4)+'|'+(st.deep||3)+'|'+R;
+ if(key===cableKey)return; cableKey=key;
+ if(cableMesh){scene.remove(cableMesh);cableMesh.geometry.dispose();cableMesh=null}
+ if(!on)return;
+ const a=(st.ang||0)*Math.PI/180, dx=Math.cos(a), dz=Math.sin(a);
+ const y0=Math.max(1.2,(st.deep||3)*0.45);
+ const pts=[
+  new THREE.Vector3(dx*(R-7), y0+0.6, dz*(R-7)),
+  new THREE.Vector3(dx*(R+1), y0, dz*(R+1)),
+  new THREE.Vector3(dx*(R+11)+dz*3, y0-5, dz*(R+11)-dx*3),
+  new THREE.Vector3(dx*(R+20)+dz*7, y0-16, dz*(R+20)-dx*7),
+  new THREE.Vector3(dx*(R+26)+dz*10, y0-30, dz*(R+26)-dx*10)
+ ];
+ const curve=new THREE.CatmullRomCurve3(pts);
+ const g=new THREE.TubeGeometry(curve,40,1.9,10,false);
+ const m=new THREE.MeshStandardMaterial({color:0x1d1b1a,roughness:.85,metalness:0});
+ cableMesh=new THREE.Mesh(g,m); cableMesh.name='cable42';
+ scene.add(cableMesh); window.__cable=cableMesh;
+}
+window.updateCable=updateCable;
 // ——— проект: сохранение и открытие (все параметры + логотип) ———
 function projData(){return {app:'LUMORA Studio',ver:'4.7',parts:state.parts,studio:studio,density:state.density,part:state.part}}
 function projSave(){
@@ -3259,6 +3278,7 @@ function projLoad(file){
 function tick() {
   requestAnimationFrame(tick);
   controls.update();
+  updateCable();
   {const dn=Math.max(0,-Math.cos(controls.getPolarAngle()));
    underF.intensity=.3+.85*dn; underF2.intensity=.18+.62*dn}
   if(dirty){
@@ -4320,17 +4340,6 @@ function panel32(host,p){
   }
  }
  if(p===state.parts.base){
- const stB=state.parts.shade.slot34||(state.parts.shade.slot34={on:true,ang:0,w:4.4,deep:3});
- box.append(el('div','sect-h','Выемка под провод'));
- const cbB=el('label','row'),ciB=el('input');ciB.type='checkbox';ciB.id='slotBase';ciB.checked=stB.on!==false;
- cbB.append(ciB,el('span','','Вырезать паз в дне основания'));
- ciB.onchange=()=>{stB.on=ciB.checked;touch(false)};box.append(cbB);
- if(stB.on!==false){
-  knob(stB,'ang','Поворот',0,360,1,0,'°');
-  knob(stB,'w','Ширина',2,16,.5,4.4,' мм');
-  knob(stB,'deep','Глубина',1,4.5,.25,3,' мм');
-  box.append(el('div','note','Паз прорезает кромку дна основания — туда выходит провод.'))
- }
  box.append(el('div','sect-h','Подпись на боку'));
  const name=el('input');name.id='name32';name.maxLength=6;name.placeholder='Антон';name.value=p.name32||'';box.append(name);
  const preview=el('div','sample33');
