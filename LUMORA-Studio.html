@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>5.5  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>5.6  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="projSave" title="Сохранить проект: все параметры и логотип">Сохранить проект</button><button class="hbtn" id="projOpen" title="Открыть проект (.json)">Открыть проект</button>
     <button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
@@ -2236,13 +2236,6 @@ function buildSolid(part, q, caps=false) {
     // низ открыт: кольцо стенки
     add(ringTriangles(th => outer(0, th), th => inner(0, th), 0, nTh, false));
   }
-  if(base&&(state.parts.shade.slot34||{}).on){
-    const Rb=Math.max(10,(part.dBottom||140)/2-5);
-    for(let i=0;i<tris.length;i++){
-      const [x,y,z]=tris[i];
-      if(y<5&&Math.hypot(x,z)>Rb)tris[i]=[x,slotY(x,y,z,nTh),z]
-    }
-  }
   if(base&&part.groove)for(let i=0;i<tris.length;i++){
     const [x,y,z]=tris[i];tris[i]=[x,notch(part,j,x,y,z,nTh),z]
   }
@@ -2521,6 +2514,21 @@ function rebuild() {
      g=gridSurface(outer,q.nTh,low+q.nZ+high,0,part.height,k=>k<low?floor*k/low:k<=low+q.nZ?floor+(top-floor)*(k-low)/q.nZ:top+(part.height-top)*(k-low-q.nZ)/high);
     }else g=gridSurface(outer,q.nTh,q.nZ,0,part.height);
     if(solo()&&false)for(let i=0;i<g.pos.length;i+=3)g.pos[i+1]=slotY(g.pos[i],g.pos[i+1],g.pos[i+2],q.nTh);
+    if(name==='base'&&(state.parts.shade.slot34||{}).on){
+     const st2=state.parts.shade.slot34, t0=(st2.ang||0)*Math.PI/180;
+     const yTop=Math.max(2,st2.deep||4);
+     for(let i=0;i<g.pos.length;i+=3){
+      const x=g.pos[i],y=g.pos[i+1],z=g.pos[i+2];
+      if(y<0.4||y>yTop+0.6)continue;
+      const r=Math.hypot(x,z)||1, a=Math.atan2(x,-z);
+      let d=Math.atan2(Math.sin(a-t0),Math.cos(a-t0));
+      const half=(Math.max(2,st2.w||8)/2)/r;
+      if(Math.abs(d)>=half)continue;
+      const fade=1-Math.max(0,(y-yTop)/0.6);
+      const nr=Math.max(6,r-3.4*fade);
+      g.pos[i]=Math.sin(a)*nr; g.pos[i+2]=-Math.cos(a)*nr
+     }
+    }
     if(name==='base'&&part.groove){
      const j=joint();for(let i=0;i<g.pos.length;i+=3)g.pos[i+1]=notch(part,j,g.pos[i],g.pos[i+1],g.pos[i+2],q.nTh)
     }
@@ -2779,8 +2787,9 @@ function sigMedallion(p){
  for(let j=0;j<ny;j++){P(center,B[j][0],B[j+1][0]);P(center,B[j+1][nx],B[j][nx])}
  for(let i=0;i<nx;i++){P(center,B[ny][i+1],B[ny][i])}
  // ставим по кругу: слева от центра
- const ang=Math.PI, cx=Math.cos(ang)*rad, cz=Math.sin(ang)*rad;
- return tri.map(t=>t.map(pt=>[cx+pt[0],pt[1],cz+pt[2]]))
+ const sa=((state.parts.shade.slot34||{}).ang||0)*Math.PI/180;
+ const ang=sa+Math.PI, cx=Math.sin(ang)*rad, cz=-Math.cos(ang)*rad;
+ return tri.map(t=>[t[0].map(pt=>[cx-pt[0],pt[1],cz+pt[2]]), t[2].map(pt=>[cx-pt[0],pt[1],cz+pt[2]]), t[1].map(pt=>[cx-pt[0],pt[1],cz+pt[2]])])
 }
 let drawWallRef=null;
 let ac40=null;
@@ -3287,18 +3296,18 @@ function updateCable(){
  if(cableMesh){scene.remove(cableMesh);cableMesh.geometry.dispose();cableMesh=null}
  if(!on)return;
  const a=(st.ang||0)*Math.PI/180, dx=Math.sin(a), dz=-Math.cos(a);
- const y0=Math.max(1.2,(st.deep||3)*0.45);
+ const y0=Math.min(3.2,Math.max(1.4,(st.deep||4)*0.6));
  const pts=[
-  new THREE.Vector3(dx*(R+24)+dz*9, -26, dz*(R+24)-dx*9),
-  new THREE.Vector3(dx*(R+14)+dz*4, -12, dz*(R+14)-dx*4),
-  new THREE.Vector3(dx*(R+2), -2.5, dz*(R+2)),
-  new THREE.Vector3(dx*(R-8), 1.5, dz*(R-8)),
-  new THREE.Vector3(dx*(R*0.45), 8, dz*(R*0.45)),
-  new THREE.Vector3(dx*6, 20, dz*6),
-  new THREE.Vector3(0, 26, 0)
+  new THREE.Vector3(dx*(R+22)+dz*8, -24, dz*(R+22)-dx*8),
+  new THREE.Vector3(dx*(R+13)+dz*4, -10, dz*(R+13)-dx*4),
+  new THREE.Vector3(dx*(R+2), y0-0.3, dz*(R+2)),
+  new THREE.Vector3(dx*(R-6), y0+0.4, dz*(R-6)),
+  new THREE.Vector3(dx*(R*0.45), y0+3.5, dz*(R*0.45)),
+  new THREE.Vector3(dx*7, 16, dz*7),
+  new THREE.Vector3(0, 23, 0)
  ];
  const curve=new THREE.CatmullRomCurve3(pts);
- const g=new THREE.TubeGeometry(curve,40,1.9,10,false);
+ const g=new THREE.TubeGeometry(curve,44,1.5,10,false);
  const m=new THREE.MeshStandardMaterial({color:0x1d1b1a,roughness:.85,metalness:0});
  cableMesh=new THREE.Mesh(g,m); cableMesh.name='cable42';
  scene.add(cableMesh); window.__cable=cableMesh;
