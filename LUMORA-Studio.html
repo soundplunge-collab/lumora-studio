@@ -298,7 +298,7 @@ aside{scrollbar-width:thin;scrollbar-color:#454555 transparent}
 </script>
 <div id="app">
   <header>
-    <div class="brand">LUMORA <span>STUDIO</span><small>4.6  /  ДИЗАЙН СВЕТА</small></div>
+    <div class="brand">LUMORA <span>STUDIO</span><small>4.7  /  ДИЗАЙН СВЕТА</small></div>
     <div class="spacer"></div><button class="hbtn" id="undo" title="⌘Z / Ctrl+Z">↶ Отменить</button><button class="hbtn" id="redo" title="⌘⇧Z / Ctrl+Shift+Z">↷ Повторить</button>
     <button class="hbtn" id="fitAll">Вписать</button><button class="hbtn" id="btnView">Разнести</button>
     <button class="hbtn" id="btnLamp">Лампа</button>
@@ -2330,6 +2330,8 @@ scene.add(hemi311,soft311);
 const key = new THREE.DirectionalLight(0xfff4e6, 1.05); key.position.set(-260, 420, 340); scene.add(key);
 const fill = new THREE.DirectionalLight(0x9ec8ff, 0.34); fill.position.set(320, 160, -280); scene.add(fill);
 const rim = new THREE.DirectionalLight(0xffb257, 0.42); rim.position.set(0, -160, -420); scene.add(rim);
+const underF = new THREE.DirectionalLight(0xffe6c9, 0.15); underF.position.set(20, -300, 120); scene.add(underF);
+const underF2 = new THREE.DirectionalLight(0xfff4e2, 0.1); underF2.position.set(-160, -220, -180); scene.add(underF2);
 const lampLight = new THREE.PointLight(0xffb066, 0, 900, 2);
 scene.add(lampLight);
 const ground = new THREE.Mesh(
@@ -3220,6 +3222,8 @@ window.addEventListener('resize', resize);
 function tick() {
   requestAnimationFrame(tick);
   controls.update();
+  {const dn=Math.max(0,-Math.cos(controls.getPolarAngle()));
+   underF.intensity=.3+.85*dn; underF2.intensity=.18+.62*dn}
   if(dirty){
  const amount=inBox()?(studio.lower311??80)/100:0;
  const down=Math.max(0,-Math.cos(controls.getPolarAngle()));
